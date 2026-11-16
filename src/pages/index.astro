@@ -5,7 +5,7 @@ import CodePathsFigure from '../components/CodePathsFigure.astro';
 import ReplicasFigure from '../components/ReplicasFigure.astro';
 import Ridge from '../components/Ridge.astro';
 import StartCursor from '../components/StartCursor.astro';
-import { agentRepo, contactEmail, earlyAccessHref, earlyAccessMailto } from '../lib/site';
+import { agentJarUrl, agentVersion, contactEmail, earlyAccessHref, earlyAccessMailto } from '../lib/site';
 
 /** One row of a short list, such as an endpoint and its call count. A row with a verdict never ran. */
 interface TallyRow {
@@ -264,19 +264,21 @@ const security = [
 
       <div class="mt-16 grid grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_1.4fr]">
         <p>
-          The agent has no release yet, so build the jar from the <a href={agentRepo} class="underline">agent's repo</a> with{' '}
-          <code class="whitespace-nowrap text-[0.9em]">./gradlew build</code>.
+          Download the agent from Maven Central, paste your ingest key at the prompt and start your service with the agent. The{' '}
+          <a href="/docs/start/quickstart" class="underline">quickstart</a> takes you from an ingest key to your first report.
         </p>
         <figure class="terminal min-w-0">
           <figcaption class="terminal-bar">
             <span>Run the agent</span>
             <span class="terminal-lights" aria-hidden="true"><span></span><span></span><span></span></span>
           </figcaption>
-          <pre><code><span class="prompt" aria-hidden="true">$ </span>OTHERLODE_SERVICE_NAME=checkout \
+          <pre><code><span class="prompt" aria-hidden="true">$ </span>curl -fLO {agentJarUrl}
+<span class="prompt" aria-hidden="true">$ </span>read -rs OTHERLODE_AUTH_TOKEN &amp;&amp; export OTHERLODE_AUTH_TOKEN
+<span class="prompt" aria-hidden="true">$ </span>OTHERLODE_SERVICE_NAME=checkout \
   OTHERLODE_INCLUDE_PACKAGES=com.acme.checkout \
-  OTHERLODE_EXPORT_URL=http://&lt;your-collector&gt;:4319 \
+  OTHERLODE_EXPORT_URL=https://ingest.otherlode.dev \
   OTHERLODE_STATIC_BASELINE_ENABLED=true \
-  java -javaagent:otherlode-agent-&lt;version&gt;.jar -jar app.jar</code></pre>
+  java -javaagent:otherlode-agent-{agentVersion}.jar -jar app.jar</code></pre>
         </figure>
       </div>
     </div>

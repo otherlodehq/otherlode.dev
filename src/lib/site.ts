@@ -12,3 +12,9 @@ export const agentRepo = 'https://github.com/otherlodehq/otherlode-agent';
 
 /** The open source collector's repository. */
 export const collectorRepo = 'https://github.com/otherlodehq/otherlode-collector';
+
+/** The agent release the site's examples download. */
+export const agentVersion = '0.1.0';
+
+/** The agent jar for `agentVersion` on Maven Central. */
+export const agentJarUrl = `https://repo1.maven.org/maven2/dev/otherlode/otherlode-agent/${agentVersion}/otherlode-agent-${agentVersion}.jar`;
