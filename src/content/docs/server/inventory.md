@@ -114,6 +114,8 @@ The Endpoints page lists every endpoint the agent found, with its status and its
 | **Last called** | When the endpoint was last called, or "never". |
 | **Instances** | The number of in-scope instances that reported the endpoint. |
 
+For most scopes the list is read from the same [stored snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots) as the report. **As of** says when the snapshot was computed, and **Stale after (days)** counts back from that time. While the snapshot is being computed, the page says "Computing…" and lists no rows.
+
 Each endpoint has one status.
 
 | Status | Meaning |
@@ -168,7 +170,7 @@ For a service with no endpoint or entry method to draw, the graph area lists the
 
 ## Dependencies
 
-The Dependencies page lists each library that an in-scope run found, merged by identity, grouped by status. The agent's [dependencies page](/docs/agent/dependencies) says what counts as a dependency and how the agent identifies one. The groups follow the order of the filter below, and rows sort by identity within a group. Each group's heading names the status and its count. A bar over the table shows how many dependencies hold each status, and choosing a status in its legend filters the page to it. The Status filter shows each status's count too. While the dependency listing is incomplete, the group, legend and filter counts carry a `~`, as the panel's do.
+The Dependencies page lists each library that an in-scope run found, merged by identity, grouped by status. The agent's [dependencies page](/docs/agent/dependencies) says what counts as a dependency and how the agent identifies one. The groups follow the order of the filter below, and rows sort by identity within a group. For most scopes the list is read from the same [stored snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots) as the report. **As of** says when the snapshot was computed. While the snapshot is being computed, the page says "Computing…" and lists no rows. Each group's heading names the status and its count. A bar over the table shows how many dependencies hold each status, and choosing a status in its legend filters the page to it. The Status filter shows each status's count too. While the dependency listing is incomplete, the group, legend and filter counts carry a `~`, as the panel's do.
 
 | Column | What it shows |
 |---|---|
@@ -186,13 +188,34 @@ Each row expands. Its detail gives **First loaded**, when Otherlode first saw a 
 - **Site** names the class, and the method when the reference sits in one. A reference that sits in no single method reads "(class level)". A loaded class links to its class page.
 - **Class** reads "Loaded", "Never loaded", "Counts behind", "Failed to initialise", or "Failed to load since 1 Jun 2026". "Counts behind" marks a class that no run loaded and that a run not yet settled could have loaded. A class that never loaded, or reads counts behind, has no probes, so its name is not a link. A class that failed to load links to the failed-to-load list, filtered to that class, and a class that failed to initialise links to the failed-to-initialise list, filtered the same way.
 
+### Where a dependency comes from
+
+A row's detail has a **Brought in by** line. It says how the build's SBOM brings the jar onto the classpath, so you can see which direct dependencies bring it in. The agent's [dependencies page](/docs/agent/dependencies#reading-your-applications-sbom) says how it reads the SBOM and matches each jar to a component. The API serves the same facts in the row's [`sbom` field](api#get-servicesservicedependencies).
+
+The facts come from one run: the newest run in scope that lists the dependency and read an SBOM that gave it a match. When no run did, they come from the newest run in scope that lists it and found no SBOM or could not read one. For a matched, unlisted or ambiguous jar, **SBOM of** names that run's service version, so you can tell which build the paths describe.
+
+| The line reads | What it means |
+|---|---|
+| One line per path | The agent matched the jar to a component. Each line names one direct dependency of your application that brings the component in, then the components between it and the jar, joined by `›`. The jar itself is left out. A tooltip on a name gives the component's `group:name` and version. When two paths tie for shortest, the line shows the one whose references sort first. |
+| **Declared directly** | The jar is a direct dependency of your application. |
+| **No path in the SBOM** | The agent matched the jar, but no path reaches it. A path never runs through a component the SBOM marks optional or excluded, unless that run matched the component. |
+| **Not in the SBOM** | No component fits the jar. |
+| **More than one SBOM component** | The agent could not pick one component: more than one fits, or it could not read the jar's hash while the SBOM gives hashes. |
+| **No SBOM** | No run in scope read an SBOM, and the newest run that looked found none. |
+| **SBOM unreadable** | That run found an SBOM it could not read. The reason the agent gave follows. |
+| **SBOM not read** | No run in scope that lists the dependency gave an SBOM result for it, as with an agent that does not read SBOMs. |
+
+A path never runs through a component that the SBOM marks `optional` or `excluded`, unless the run found that component's jar. A jar that only such components bring in reads **No path in the SBOM**. Every state except a matched jar with paths has a **Docs** link to this section.
+
+A jar whose identity has no group, such as `jaxb-runtime`, shows its component's `group:name` as the row's label when the agent matched it. The label is just the name when the component has no group. A shaded jar with several identities, a jar whose identity has a group, and a row with any other state keep the label their identity gives. The tooltip on the label keeps the identity's text.
+
 ## Absent references
 
-The Absent references page lists classes your code references that no class loader could find. Such a reference is often guarded by a check for an optional library. The class belongs to no dependency, so the Dependencies page leaves it out. The agent's [dependencies page](/docs/agent/dependencies#absent-references) describes how the agent finds one.
+The Absent references page lists classes your code references that no class loader could find. Such a reference is often guarded by a check for an optional library. The class belongs to no dependency, so the Dependencies page leaves it out. The agent's [dependencies page](/docs/agent/dependencies#absent-references) describes how the agent finds one. The page is read from the same [stored snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots) as the Dependencies page, with the same **As of** and the same "Computing…" while the snapshot is being computed.
 
 ## Unclassified classes
 
-The Unclassified page, titled **Unclassified classes**, lists classes a static scan found and Otherlode cannot call dead. No in-scope run loaded these classes, nor, on a read with no version or "seen within" filter, any production run of the service in the environments in scope. A class that a live run not yet settled could have loaded is left out until that run delivers its counts or stops. Otherlode never counts them in a dead-code claim. The page needs a complete static baseline. See [Classes](/docs/agent/classes#never-loaded) in the agent's docs for the scan.
+The Unclassified page, titled **Unclassified classes**, lists classes a static scan found and Otherlode cannot call dead. No in-scope run loaded these classes, nor, on a read with no version or "seen within" filter, any production run of the service in the environments in scope. A class that a live run not yet settled could have loaded is left out until that run delivers its counts or stops. Otherlode never counts them in a dead-code claim. The page needs a complete static baseline. A class with nothing to probe leaves the list once a run in scope reports it as loaded. See [Classes](/docs/agent/classes#never-loaded) in the agent's docs for the scan. For most scopes the list is read from the same [stored snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots) as the report. **As of** says when the snapshot was computed. While the snapshot is being computed, the page says "Computing…" and lists no rows.
 
 | Column | What it shows |
 |---|---|

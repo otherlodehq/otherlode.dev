@@ -37,7 +37,7 @@ The rule covers every zero-count claim, which means never-hit methods and condit
 
 ### Counts in the panel
 
-The counts beside **Never hit**, **Never called**, **Never supplied**, **Never loaded**, **Failed to load**, **Failed to initialise**, **Never initialised**, **Never instantiated**, **Unreached clusters**, **Unused dependencies**, **Dependencies failed to load**, **Dependencies failed to initialise**, **Instances**, **Dependencies**, **Absent references** and **Removed** come from the report. The count beside **Removed** is the sum of the report's four removed counts. For most scopes the report is read from a snapshot, which can trail the data by up to about 20 minutes, or about 6 hours on the free plan. **Never hit**, **Never initialised**, **Never instantiated**, **Unreached clusters** and **Removed** are read from the same snapshot, so their counts match their pages. The Removed list is part of that snapshot, so it agrees with those findings. The other pages are worked out when you open them, so one of their counts can differ from the total on its page. While the report is being prepared, those counts are left out. The counts beside **Stale hit** and **Classes** are read with each page's scope, and days for **Stale hit**, the way the page is: from the snapshot when the scope has one, and worked out when you read when it has none. The counts beside **Endpoints** and **Unclassified** are read with each page's scope and are never from a snapshot. See [the report's snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots).
+The counts beside **Not seen in production**, **Never hit**, **Never called**, **Never supplied**, **Never loaded**, **Failed to load**, **Failed to initialise**, **Never initialised**, **Never instantiated**, **Unreached clusters**, **Unused dependencies**, **Dependencies failed to load**, **Dependencies failed to initialise**, **Instances**, **Dependencies**, **Absent references** and **Removed** come from the report. With a threshold set, the count beside **Not seen in production** comes from the two lists the threshold applies to, as [The count in the panel](#the-count-in-the-panel) says. The count beside **Removed** is the sum of the report's four removed counts. For most scopes the report is read from a snapshot, which can trail the data by up to about 20 minutes, or about 6 hours on the free plan. Every page with a count in the panel, apart from **Instances**, is read from the same snapshot, so its count matches its page. The Removed list is part of that snapshot, so it agrees with those findings. While the report is being prepared, those counts are left out. The counts beside **Stale hit**, **Classes**, **Endpoints** and **Unclassified** are read with each page's scope, and days for **Stale hit**, the way the page is: from the snapshot when the scope has one, and worked out when you read when it has none. See [the report's snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots).
 
 **Failed to load**, **Failed to initialise**, **Dependencies failed to load** and **Dependencies failed to initialise** appear only while their count is above zero. The dependency counts show a trailing `~` while the dependency listing is incomplete, which means the count may change. See [Unused dependencies](#unused-dependencies).
 
@@ -79,6 +79,40 @@ A read that names an environment judges removal by that environment's live runs.
 ### Rows with capped dates
 
 Some rows have no date kept for the whole service, such as a branch outcome without a branch key. Their dates come from the runs in scope, so a first date can be later than the true one and a last date can be earlier. A row with such dates shows an asterisk after **Known since**, with the tooltip "Capped to the runs in scope." A filter that cannot prove a capped row leaves it out and says so, for example "2 condition paths were left out because their dates are not known for the whole service." The note shows when you set **Known for at least (days)** on **Never hit**, and whenever a row is left out on **Stale hit**. It also shows on **Never hit** for a branch outcome without a key in an environment that has lost a production run, with or without the filter.
+
+## Not seen in production
+
+**Not seen in production** lists what no run in scope has loaded, called or reached, in one place. It has four sections, each with the table of the finding's own page and the same claim:
+
+- **Unloaded dependencies**: the [Unused dependencies](#unused-dependencies) page's **Unloaded** rows, with no status group row.
+- **Never-loaded classes**: the [Never loaded](#never-loaded) page.
+- **Never-called endpoints**: the [Never called](#never-called) endpoints, with [outside routes](#outside-routes) left out.
+- **Unreached clusters**: the [Unreached clusters](#unreached-clusters) page.
+
+The page claims what those pages claim, with the same judgement and the same exclusions. It adds no finding of its own. The page gives each section's count, the number of its rows across every page, as a link to the section. A section lists 50 rows at a time, and each pages on its own. A section shows its own page's notes, such as the dependency listing that has not fully arrived, and its own failure. A section that fails to load, or that Otherlode is still computing, says so and leaves the other sections as they are.
+
+### Known for at least (days)
+
+The field keeps rows that Otherlode has known for at least that many days. It takes a whole number from 1 to 36500, and an empty field means no threshold. The default is no threshold, so a new service lists every row Otherlode can stand behind. A row's age is the days between its **Known since** date and the time on the page, which is the snapshot's time. [Dates](dates) explains the first known date.
+
+A threshold applies to **Unloaded dependencies** and **Never-called endpoints**. A row with a capped date is kept when that date is old enough, since its true date is older still. A capped row that fails the threshold is left out, because its true date may pass it. A note in the section says how many rows the threshold left out for that reason. See [Rows with capped dates](#rows-with-capped-dates).
+
+A threshold does not apply to the other two sections, and they list nothing while it is set:
+
+- **Never-loaded classes** says "A class has no first-known date, so no threshold applies."
+- **Unreached clusters** says "Not listed here with a threshold." and links to the [Unreached clusters](#unreached-clusters) page with the same number of days. A threshold there changes which clusters exist, so that page answers it with a read worked out when you open it.
+
+The count of each of these two sections reads as a dash while a threshold is set.
+
+The browser remembers the threshold for each service and tenant. When you open the page with no `known_for_days` in the address, the remembered number applies and the address takes it. A `known_for_days` in the address wins. Emptying the field forgets the number. The page's link in the panel carries the remembered number. Signing out forgets it.
+
+### The count in the panel
+
+The count beside **Not seen in production** adds the four sections' totals: the report's unloaded dependencies, never-loaded classes, never-called endpoints and clusters. With a threshold, it adds the totals of **Unloaded dependencies** and **Never-called endpoints** under that threshold, and nothing for the other two. It carries a `~` while the dependency listing is incomplete. It is left out while a total it needs is missing. Without a threshold, that includes a scope whose call graph is [too large to resolve](unreached-clusters#a-graph-too-large).
+
+The page is read as every finding page is: from the snapshot when the scope has one. A threshold changes none of that, since a snapshot answers `known_for_days` on the dependency and endpoint lists. The page's time is the oldest of its sections' times. See [the report's snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots).
+
+The same data is at the `dependencies` route with `status=unloaded`, the `never-loaded` route, the `endpoints` route with `status=never-called` and `outside=exclude`, and the `unreached-clusters` route. `known_for_days` is a parameter of the first and third. See [the API](api).
 
 ## Never hit
 
@@ -261,7 +295,7 @@ The same data is at the `never-instantiated` route.
 
 ## Unreached clusters
 
-**Unreached clusters** groups never-hit methods under the root that leads to them, so that deleting the root frees all of them. The panel count is the number of clusters. [Unreached clusters and the code path graph](unreached-clusters) describes the roots, the test callers and the graph. The agent's [call graph](/docs/agent/call-graph) page describes how it records the edges.
+**Unreached clusters** groups never-hit methods under the root that leads to them, so that deleting the root frees all of them. The panel count is the number of clusters. A scope whose call graph is [too large to resolve](unreached-clusters#a-graph-too-large) has no count. [Unreached clusters and the code path graph](unreached-clusters) describes the roots, the test callers and the graph. The agent's [call graph](/docs/agent/call-graph) page describes how it records the edges.
 
 ## Stale
 
@@ -305,7 +339,7 @@ Otherlode decides one status for each dependency, from the runs in scope, and ch
 | **Used** | A run that lists the library and records references holds a live reference to it. | No |
 | **Failed to load** | A loaded library with no live reference that a class which failed to load references. | No |
 | **Failed to initialise** | A loaded library with no live reference and none from a class that failed to load, that a class which failed to initialise references. | No |
-| **No live reference** | A loaded library with no live reference, where some run that judged it has no complete baseline, so Otherlode cannot tell unreferenced from unreached. | Yes |
+| **No live reference** | A loaded library with no live reference, where some run that judged it has no complete baseline, or a baseline that does not record the references of its unprobed classes, so Otherlode cannot tell unreferenced from unreached. | Yes |
 | **Unreferenced** | A loaded library that nothing in your code references. | Yes |
 | **Unreached** | A loaded library that your code references only from methods never hit or classes never loaded. | Yes |
 | **Counts behind** | A library that would read as **Stale**, **Unloaded**, **No live reference** or **Unreached**, where the zero count behind that status is not settled. | No |
@@ -317,16 +351,16 @@ Otherlode decides one status for each dependency, from the runs in scope, and ch
 
 **Resources only** is checked first and claims nothing. A native library, a jar of web assets or a jar of message bundles has no class that can load, so a load count of zero says nothing about whether the service uses it. A listing whose class count is unknown does not count as zero, so such a library falls through to the other statuses.
 
-A reference from a method is live when the method has hits. A method has hits when any run in scope hit it. On a full read, a method the service has recorded a hit of also has hits. A run's manifest or its static baseline can name the method, and the result is the same. A reference at class level is live when the class has loaded. A class has loaded when a run in scope loaded it, or, on a full read, when the service has recorded it loading. A class that failed to load holds no live reference. A class that failed to initialise holds no live reference at class level, and a method of it holds one only when the method has hits. The page never counts a reference held by an inline method, and it ignores a reference to a class that a run's own mapping assigns to no library it listed. An absent reference is a reference to a class no loader can find. The page links to those as "1 absent reference" or "3 absent references", and [Inventory](inventory) describes that list.
+A reference from a method is live when the method has hits. A method has hits when any run in scope hit it. On a full read, a method the service has recorded a hit of also has hits. A run's manifest or its static baseline can name the method, and the result is the same. A reference at class level is live when the class has loaded. A class has loaded when a run in scope loaded it, or, on a full read, when the service has recorded it loading. A class that failed to load holds no live reference. A class with nothing to probe, such as an interface with only abstract methods, holds references at class level too. A Spring Data repository interface that extends `JpaRepository` is one. A run reports each such class it loaded with its references, and the references are live unless the class failed to initialise. A baseline that records them also carries the references of the unprobed classes it found, and those are live when a run in scope loaded the class, whether the run reported it as a class with nothing to probe or loaded it otherwise. Otherwise they come from a class that never loaded. A class that failed to initialise holds no live reference at class level, and a method of it holds one only when the method has hits. The page never counts a reference held by an inline method, and it ignores a reference to a class that a run's own mapping assigns to no library it listed. An absent reference is a reference to a class no loader can find. The page links to those as "1 absent reference" or "3 absent references", and [Inventory](inventory) describes that list.
 
-The statuses **Unreferenced** and **Unreached** need a complete static baseline from every run that judged the library. Without one, Otherlode reports **No live reference**, which is true in both cases. A library reached through a service lookup, such as a JDBC driver, can read as unreferenced while the application needs it, so read the status next to the loaded-class count. Each status is a lead, not an instruction to remove the library.
+The statuses **Unreferenced** and **Unreached** need a complete static baseline from every run that judged the library, and each baseline must say it records the references of its unprobed classes. A run from an agent that does not record them cannot rule out a reference from an interface, so Otherlode reports **No live reference**, which is true in both cases. **Used** and **Unloaded** do not depend on the baseline. A library reached through a service lookup, such as a JDBC driver, can read as unreferenced while the application needs it, so read the status next to the loaded-class count. Each status is a lead, not an instruction to remove the library.
 
 ### A listing that has not fully arrived
 
 The agent marks a run's dependency listing complete once its startup listing has fully arrived. Until every run in scope has done so, the page can lack some dependencies, and a library that one run loaded but has not listed can read as unloaded. The page says so: "The dependency listing has not fully arrived from 2 instances." The dependency counts in the panel then carry a `~`, with the tooltip "The dependency listing is incomplete." Two more notes can appear:
 
 - "No in-scope run records references." A loaded dependency then reads as **Loaded**, and only **Unloaded** is judged.
-- "Some run that judged a dependency has no complete static baseline." **Unreferenced** and **Unreached** are then not told apart, and such a dependency reads as **No live reference**.
+- "Some run that judged a dependency has no complete static baseline that records every reference." **Unreferenced** and **Unreached** are then not told apart, and such a dependency reads as **No live reference**.
 
 ### Filters and columns
 

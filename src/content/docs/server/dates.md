@@ -92,11 +92,11 @@ A row with service-wide dates has `dates_capped: false`. Otherlode marks a cappe
 
 ### How a filter treats a capped row
 
-A filter that cannot prove a capped row leaves it out and counts it in `capped_hidden`. The count appears in the response of `never-hit` and `stale-hit`. A keyless outcome of an environment that has lost a production run is left out and counted in `capped_hidden` on every `never-hit` request, with no filter set.
+A filter that cannot prove a capped row leaves it out and counts it in `capped_hidden`. The count appears in the response of `never-hit`, `stale-hit`, `dependencies` and `endpoints`. A keyless outcome of an environment that has lost a production run is left out and counted in `capped_hidden` on every `never-hit` request, with no filter set.
 
 | Filter | Capped row |
 |---|---|
-| `known_for_days` on `never-hit`, **Known for at least (days)** | Kept when its capped first known date is at least that many days ago, since the true date is older still. Left out and counted in `capped_hidden` when it fails. |
+| `known_for_days` on `never-hit`, `dependencies` and `endpoints`, **Known for at least (days)** | Kept when its capped first known date is at least that many days ago, since the true date is older still. Left out and counted in `capped_hidden` when it fails. |
 | `days` on `stale-hit`, **Stale after (days)** | Always left out when it would otherwise be listed, and counted in `capped_hidden`. |
 
 Without `known_for_days`, `never-hit` lists capped rows like any other, except the keyless outcomes of an environment that has lost a production run, and `capped_hidden` counts only those. It applies every other filter of the request, such as the class prefix and the kind, and it counts across every page, like `total`. The **Never hit** and **Stale hit** pages give the count when it is above zero.
@@ -105,7 +105,7 @@ Without `known_for_days`, `never-hit` lists capped rows like any other, except t
 
 | Filter | Where | Keeps |
 |---|---|---|
-| `known_for_days` | `never-hit`, `never-initialized`, `never-instantiated`, `unreached-clusters` | Items whose first known date is at least that many days ago. |
+| `known_for_days` | `never-hit`, `never-initialized`, `never-instantiated`, `unreached-clusters`, `dependencies`, `endpoints` | Items whose first known date is at least that many days ago. |
 | `days` | `stale-hit` | Items whose last hit is older than that many days. The default is 30. |
 | `days` | `endpoints` | The cutoff between the `live` and `stale` statuses: `live` endpoints were last called within that many days, and `stale` ones before that. The default is 30. |
 
