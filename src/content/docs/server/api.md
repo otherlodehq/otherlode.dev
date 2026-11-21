@@ -36,8 +36,12 @@ Every error a route on this page returns has a JSON body with one field, `error`
 | `401` | "unauthorized" | The header is missing, is not a bearer header, or holds an unknown or revoked key. |
 | `403` | "this route needs a read key" | The key is valid and has the `ingest` scope. |
 | `404` | "service not found" or "service not tracked" | The tenant has no such service, or the service holds no slot of your service cap. See [name a service in the path](#name-a-service-in-the-path) and [`GET /services`](#get-services). |
+| `422` | "the call graph of this scope is too large to resolve" | `/unreached-clusters` for a scope whose clusters passed the limit on the work Otherlode does to resolve them, and `/call-edges`, `/class-call-edges` and `/method-call-edges` for a scope whose call graph passed it. `/graph-roots` and `/graph-closure` answer it when either passed. A live read has a lower limit than a snapshot, so a scope can answer `422` live and `200` from its snapshot. The clusters also resolve test calls, so `/unreached-clusters` can answer `422` while the three call-edge routes answer `200`. See [A graph too large](unreached-clusters#a-graph-too-large). |
+| `422` | "the scope is too large to read live" | A [live read](#live-reads) whose scope is too large for the server's memory. It stopped and stored nothing. Send a request that a snapshot serves. An environment or a version does not make the read smaller, and a window with `active_within_days` does only when it leaves out some runs of an environment and version it includes. |
 | `500` | "internal error" | Otherlode failed. The body never names the cause. |
 | `503` | "unavailable", with `Retry-After: 5` | Otherlode could not check the key. The key may still be valid, so retry after the number of seconds in `Retry-After`. |
+| `503` | "another read of live findings is running; try again", with `Retry-After: 5` | A [live read](#live-reads), of any route that has one, waited 20 seconds for its turn, or its request ended while it waited. Retry after the number of seconds in `Retry-After`. |
+| `504` | "the read did not finish in the time allowed" | A [live read](#live-reads) had not finished 54 seconds after the read started, the wait for its turn included. It stopped, so the same request is likely to stop again. Name an `environment` or a `version`, or read a scope that has a snapshot. |
 
 A route checks the service before it checks the other parameters. A request for an unknown service gets `404` even when its `limit` is also wrong.
 
@@ -92,8 +96,8 @@ Each list response carries `total`, the number of matching rows across every pag
 
 | Parameter | Routes | Effect |
 |---|---|---|
-| `class_prefix` | Every list route except `/dependencies` and `/absent-references` | Keeps rows whose class name starts with the prefix. On `/endpoints` it matches the handler class, on `/unreached-clusters` the root's class, on `/call-edges` the caller's class, and on `/removed` the class of a class row or a method row, so a prefix drops every endpoint and dependency row. |
-| `known_for_days` | `/never-hit`, `/never-initialized`, `/never-instantiated`, `/unreached-clusters` | Keeps only code known for at least that many days. A whole number from 1 to 36500, else `400` with "known_for_days must be a whole number from 1 to 36500". |
+| `class_prefix` | Every list route except `/dependencies`, `/absent-references`, `/class-call-edges` and `/method-call-edges` | Keeps rows whose class name starts with the prefix. On `/endpoints` it matches the handler class, on `/unreached-clusters` the root's class, on `/call-edges` the caller's class, and on `/removed` the class of a class row or a method row, so a prefix drops every endpoint and dependency row. |
+| `known_for_days` | `/never-hit`, `/never-initialized`, `/never-instantiated`, `/unreached-clusters`, `/dependencies`, `/endpoints` | Keeps only code known for at least that many days. A whole number from 1 to 36500, else `400` with "known_for_days must be a whole number from 1 to 36500". A row with a capped date is kept when that date is old enough. See [Dates](dates#how-a-filter-treats-a-capped-row). |
 
 A route ignores a parameter it does not read.
 
@@ -109,17 +113,21 @@ A route ignores a parameter it does not read.
 
 ### Routes read from a snapshot
 
-`/report`, `/never-hit`, `/stale-hit`, `/never-initialized`, `/never-instantiated`, `/unreached-clusters`, `/probes`, `/classes` and `/removed` read a stored snapshot for these scopes, when the request has no `active_within_days`:
+`/report`, `/never-hit`, `/stale-hit`, `/never-initialized`, `/never-instantiated`, `/unreached-clusters`, `/probes`, `/classes`, `/removed`, `/endpoints`, `/optional-parameters`, `/dependencies`, `/absent-references`, `/never-loaded`, `/failed-to-load`, `/failed-to-initialize`, `/unclassified`, `/call-edges`, `/class-call-edges`, `/method-call-edges`, `/graph-roots` and `/graph-closure` read a stored snapshot for these scopes, when the request has no `active_within_days`:
 
 - no `environment` and no `version`;
 - an `environment` and no `version`;
 - an `environment` and one of the 3 newest versions in it. A version is newer when its newest production run in that environment started later.
 
-A snapshot holds the scope's report and every row of the other eight routes. The route applies the request's other parameters to those rows when the request arrives, as a live read applies them: `class_prefix`, `class`, `kind`, `routed`, `routine`, `order`, `include_generated`, `include_unread`, `limit` and `offset`, `days` on `/stale-hit`, and `known_for_days` on `/never-initialized` and `/never-instantiated`. A day parameter counts back from the snapshot's `as_of`, not from the time of the request. `known_for_days` on `/never-hit` and `/unreached-clusters` changes which code folds into another row or cluster, so a request to either route with it is computed live.
+A snapshot holds the scope's report and every row of the other seventeen routes. `/class-call-edges` and `/method-call-edges` read the rows of `/call-edges`. `/graph-roots` and `/graph-closure` read the code path graph that the snapshot stores, judged when Otherlode computed it. The route applies the request's other parameters to those rows when the request arrives, as a live read applies them: `class_prefix`, `class`, `method_name`, `method_descriptor`, `kind`, `routed`, `routine`, `order`, `include_generated`, `include_unread`, `framework`, `outside`, `status`, `limit` and `offset`, `days` on `/stale-hit` and `/endpoints`, and `known_for_days` on `/never-initialized`, `/never-instantiated`, `/dependencies` and `/endpoints`. A day parameter counts back from the snapshot's `as_of`, not from the time of the request, so `/endpoints` finds the live endpoints from their last call at `as_of`. `failing_for_days` on `/failed-to-load` and `/failed-to-initialize` also counts to `as_of`. `known_for_days` on `/never-hit` and `/unreached-clusters` changes which code folds into another row or cluster, so a request to either route with it is computed live.
 
-Otherlode refreshes a snapshot when something its findings read has changed in the runs it covers, at most once every 15 minutes, and at least once every 2 hours with nothing changed. On the free plan both are 6 hours. A batch that only raises counts on code hit within the last day changes nothing, unless they are counts of an optional parameter or the method it belongs to, which the report's `optional_parameters` counts read. A version's snapshot covers that version's runs. It counts test runs and stripped runs only while one of the version's other runs is still reporting. A change that can take findings away refreshes without the wait, on every plan: a new run, a run that ends, passes its live deadline, reports again after it or falls behind, a run's first delta batch, a run's first report of a disabled endpoint module, and a class listing or static baseline that completes. [How findings are judged](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots) says which snapshots each refreshes. A snapshot's findings can trail the data by up to about 20 minutes, the interval plus the 5-minute period of the refresh job, and more while the refresh has a backlog. Counts and dates on it, such as `hits_total` and last-hit times, can trail by up to about 2 hours. On the free plan both can trail by up to about 6 hours. The nine routes trail together, so a count in the report matches the `total` of a route read from the same snapshot, and can differ from a route computed live by what arrived in that time. Every other request is computed live when it arrives: a `version` outside the 3 newest, a `version` with no `environment`, any `active_within_days`, `known_for_days` on `/never-hit` or `/unreached-clusters`, a service or environment that only test runs have reached, and an environment the service does not track. Every route not named above is computed live. See [How findings are judged](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots).
+Otherlode refreshes a snapshot when something its findings read has changed in the runs it covers, at most once every 15 minutes, and at least once every 2 hours with nothing changed. On the free plan both are 6 hours. A refresh works on a whole service: when one snapshot is due, every snapshot of the service is refreshed together from one read of its data, and they all have the same `as_of`. A batch that only raises counts on code hit within the last day changes nothing, unless they are counts of an optional parameter or the method it belongs to, which the report's `optional_parameters` counts read. A version's snapshot covers that version's runs. It counts test runs and stripped runs only while one of the version's other runs is still reporting. A change that can take findings away refreshes without the wait, on every plan: a new run, a run that ends, passes its live deadline, reports again after it or falls behind, a run's first delta batch, a run's first report of a disabled endpoint module, and a class listing or static baseline that completes. [How findings are judged](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots) says which snapshots each refreshes. A snapshot's findings can trail the data by up to about 20 minutes, the interval plus the 5-minute period of the refresh job, and more while the refresh has a backlog. Counts and dates on it, such as `hits_total` and last-hit times, can trail by up to about 2 hours. On the free plan both can trail by up to about 6 hours. The routes trail together, so a count in the report matches the `total` of a route read from the same snapshot, and can differ from a route computed live by what arrived in that time. Every other request is computed live when it arrives: a `version` outside the 3 newest, a `version` with no `environment`, any `active_within_days`, `known_for_days` on `/never-hit` or `/unreached-clusters`, a service or environment that only test runs have reached, and an environment the service does not track. `/instances` is always computed live. See [How findings are judged](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots).
 
-Every `200` of the nine routes carries `as_of`, the time Otherlode read the data, and `from_snapshot`. For a snapshot, `from_snapshot` is `true` and `as_of` is the time the snapshot was computed. For a live read, `from_snapshot` is `false` and `as_of` is the time the read started.
+Every `200` of these routes carries `as_of`, the time Otherlode read the data, and `from_snapshot`. For a snapshot, `from_snapshot` is `true` and `as_of` is the time the snapshot was computed. For a live read, `from_snapshot` is `false` and `as_of` is the time the read started.
+
+### Live reads
+
+A request that no snapshot serves is a live read. That is any of the [routes read from a snapshot](#routes-read-from-a-snapshot), `/class-call-edges`, `/method-call-edges`, `/graph-roots` and `/graph-closure` included, for a scope or a parameter that has no snapshot. Otherlode works its answer out from the stored runs when the request arrives. It runs one live read at a time on each server instance, and every tenant shares that turn, so a second live read waits for the first to finish, whoever sent it. A read that has waited 20 seconds without its turn, or whose request ends while it waits, answers `503` with `Retry-After: 5`. It has read nothing by then, so repeating the request is safe. A read stops and answers `504` 54 seconds after it starts, wait for its turn included, and the next read takes its turn. A stage of a large read can run a few seconds past that. A live read of a scope too large for the server's memory stops once it has counted the scope's rows, and answers `422`. A live read of an environment or a version loads the whole service, so naming one does not help. A window with `active_within_days` loads fewer runs only when it leaves out some runs of an environment and version it includes, and a report, `/unreached-clusters` or graph read of one also reads the class names of every run. A request that a snapshot serves is never refused. A request that a snapshot serves never waits, and neither does `/instances`.
 
 A refresh can replace a snapshot while you page through a route, and the pages of two snapshots do not fit together. When a later page has another `as_of` than the first and either page has `from_snapshot` `true`, start again from the first page. Two live pages always differ in `as_of`, since each is read when it arrives, so do not start again for them.
 
@@ -129,9 +137,9 @@ A snapshot scope with no snapshot yet answers `202` with no rows or counts and a
 {"status": "computing", "last_failed_at": null}
 ```
 
-A new service, environment or version has none until the next refresh computes it, and neither has any scope after Otherlode changes how findings are judged. The refresh runs every 5 minutes. It computes your missing snapshots before your other snapshots, and among them every scope with no `version` before any scope with one. The `202` is not an error. Repeat the request a minute or two later. A route never computes a snapshot scope live in its place.
+A new service, environment or version has none until the next refresh computes it, and neither has any scope after Otherlode changes how findings are judged. The refresh runs every 5 minutes. It computes your missing snapshots before your other snapshots, and among them every scope with no `version` before any scope with one. It computes a service at a time, so the missing snapshots of a service arrive together. The `202` is not an error. Repeat the request a minute or two later. A route never computes a snapshot scope live in its place.
 
-`last_failed_at` is the time the last refresh of the scope failed, or `null` when none has failed since its last snapshot. A refresh that stopped without a result, such as one that ran out of memory, counts as failed at the time it started, once it is more than 6 minutes old. A failed refresh holds back every scope of its service for an hour, so a scope can wait with `last_failed_at` `null` while another scope of its service failed. A failure that a retry can fix, such as a lost database connection, holds back only its own scope, unless the scope's retry fails too. The refresh then tries the other scopes first and the failed one after them. The `202` never says why a refresh failed.
+`last_failed_at` is the time the last refresh of the scope failed, or `null` when none has failed since its last snapshot. A refresh that stopped without a result, such as one that ran out of memory, counts as failed at the time it started, once it is more than 6 minutes old. A refresh fails as a whole service, and every snapshot of the service stays as it was. The failure holds back every scope of the service for an hour, so a scope can wait with `last_failed_at` `null` while another scope of its service failed. A failure that a retry can fix, such as a lost database connection, does not hold the service back: the next run tries it again, unless that retry fails too. The `202` never says why a refresh failed.
 
 ## `GET /me`
 
@@ -298,8 +306,8 @@ The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scope
 | `optional_parameters` | object | `known`, `never_supplied` and `always_supplied`. |
 | `disabled_endpoint_modules` | array | `{"module", "kind", "kind_label", "reason", "instances"}` for each endpoint module that switched itself off or that the agent's configuration kept off. The `kind` and `reason` are the ones the newest in-scope run gave. `kind` is `linkage_error` (the framework release differs from the one the module was built for), `advice_failed` (the module's advice threw), `transform_failed` (the module's transform threw, or a framework class it hooks failed to weave), `route_walk_failed` (walking the framework's route objects threw), `hook_unmatched` (a hook matched no method on the framework class it hooks), `configured_off` (the agent's configuration kept the module off), `routes_not_counted` (the runtime has no dispatch point the module counts requests at, so it declared no route), `unspecified` when the agent gave none, or `unknown` for a kind Otherlode does not name, which a newer agent sent. `kind_label` is Otherlode's text for the kind. On a request that names no `version` and no `active_within_days`, the list also names each module the environment has ever had a run switch off that no in-scope run reports, with the `kind` and `reason` of its latest disable and `instances` 0. `unspecified` still means only that the agent gave no kind. |
 | `framework_markers` | array | `{"id", "kind", "label", "classes", "instances"}` for each framework marker some in-scope run reported and Otherlode does not judge covered for that run's agent version, ordered by `id`. A marker is the agent's observation that one framework's routing was set up, so the endpoint list leaves its routes out. `kind` is `started` or `configured`, the claim the agent observed, or `unknown` for an id Otherlode does not name. `label` is Otherlode's text for the claim. For an unknown id it says a newer agent reported the marker. `classes` are the class names that proved it, from the newest in-scope run that reported it and is not judged covered. `instances` counts the instances with such a run. |
-| `unreached_clusters` | object | `count`, `methods_attributed`, `called_only_by_tests`, `test_only_unconfirmed`, `called_from_outside_scope`, and `largest`. `largest` is `{"root", "members_total"}` for the biggest cluster, or `null`. `root` has the shape of a [cluster root](#get-servicesserviceunreached-clusters). |
-| `dependencies` | object | `known`, one count for each status (`unloaded`, `unreferenced`, `unreached`, `no_live_reference`, `failed_to_load`, `failed_to_initialize`, `counts_behind`, `without_evidence`, `stale`, `used`, `loaded`, `resources_only`), `absent_references`, and four more fields. `failed_to_initialize` counts the loaded dependencies with no live reference that only a class that failed to initialise references, and claims no removal. `without_evidence` counts the dependencies whose `unreached` or `no-live-reference` status would rest on zero counts that no settled run is evidence for. It claims nothing, and no other count includes those dependencies. `counts_behind` counts the dependencies whose status would rest on counts that a run not yet settled has not delivered. It claims nothing, and no other count includes those dependencies. `stale` counts the startup dependencies that no run in scope loaded a class from, though the service has recorded a load. It claims no removal, and the read must name no `version` and no `active_within_days`. `references_recorded` is `true` when some run records references. `split_available` is `true` when some dependency was judged on its references and every such dependency was judged only by runs with a complete baseline. `listing_complete` and `instances_awaiting_listing` say whether every dependency listing arrived. A zero in `unreferenced` or `unreached` means none only when `split_available` and `listing_complete` are both `true`. |
+| `unreached_clusters` | object | `state`, `count`, `methods_attributed`, `called_only_by_tests`, `test_only_unconfirmed`, `called_from_outside_scope`, and `largest`. `state` is `ok`, or `graph_too_large` when the scope's call graph is [too large to resolve](unreached-clusters#a-graph-too-large). With `graph_too_large` every other field is `null`, so a client never reads no clusters from it. `largest` is `{"root", "members_total"}` for the biggest cluster, or `null`. `root` has the shape of a [cluster root](#get-servicesserviceunreached-clusters). |
+| `dependencies` | object | `known`, one count for each status (`unloaded`, `unreferenced`, `unreached`, `no_live_reference`, `failed_to_load`, `failed_to_initialize`, `counts_behind`, `without_evidence`, `stale`, `used`, `loaded`, `resources_only`), `absent_references`, and four more fields. `failed_to_initialize` counts the loaded dependencies with no live reference that only a class that failed to initialise references, and claims no removal. `without_evidence` counts the dependencies whose `unreached` or `no-live-reference` status would rest on zero counts that no settled run is evidence for. It claims nothing, and no other count includes those dependencies. `counts_behind` counts the dependencies whose status would rest on counts that a run not yet settled has not delivered. It claims nothing, and no other count includes those dependencies. `stale` counts the startup dependencies that no run in scope loaded a class from, though the service has recorded a load. It claims no removal, and the read must name no `version` and no `active_within_days`. `references_recorded` is `true` when some run records references. `split_available` is `true` when some dependency was judged on its references and every such dependency was judged only by runs with a complete baseline that records the references of its unprobed classes. `listing_complete` and `instances_awaiting_listing` say whether every dependency listing arrived. A zero in `unreferenced` or `unreached` means none only when `split_available` and `listing_complete` are both `true`. |
 | `removed` | object | `classes`, `methods`, `endpoints` and `dependencies`, the count of each kind on the [`/removed`](#get-servicesserviceremoved) list. A method of a removed class is not counted. No other count in the report includes removed code. Each count is `0` for a read that names a `version` or an `active_within_days`. |
 | `test_runs` | object | `count` and `last_seen_at` of the service's test runs in every environment and version. No other figure counts them. |
 | `stripped_runs` | integer | The service's stripped production runs in every environment and version. |
@@ -435,7 +443,7 @@ No filter changes a row's counts.
 
 ### Class finding routes
 
-Five routes list classes by one finding each. All five take `class_prefix`, and the response is `{"classes", "total"}`, ordered by class name.
+Five routes list classes by one finding each. All five take `class_prefix`, and the response is `{"classes", "total", "as_of", "from_snapshot"}`, ordered by class name. Every one is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, with every parameter applied to the snapshot, and answers `202` while the snapshot is computing.
 
 | Route | Lists | Extra parameters |
 |---|---|---|
@@ -445,7 +453,7 @@ Five routes list classes by one finding each. All five take `class_prefix`, and 
 | `/failed-to-load` | Classes the agent instrumented that the JVM never defined. Each is a deployment problem and never dead code. | None |
 | `/failed-to-initialize` | Classes the JVM defined whose verification or static initialiser failed, and the subtypes that fail with them. Each is a deployment problem and never dead code. | None |
 
-`/never-initialized` and `/never-instantiated` also return `watched_since`, `as_of` and `from_snapshot`. Their `known_for_days` keeps a class only when its `first_known_at` is at least that many days old. Both are [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, with every parameter applied to the snapshot, and answer `202` while the snapshot is computing. `known_for_days` then counts back from `as_of`. See [Findings](findings).
+`/never-initialized` and `/never-instantiated` also return `watched_since`. Their `known_for_days` keeps a class only when its `first_known_at` is at least that many days old, counted back from `as_of`. See [Findings](findings).
 
 `/never-loaded`, `/never-initialized` and `/never-instantiated` rows have the [class naming fields](#class-naming-fields) and these fields:
 
@@ -480,9 +488,9 @@ A `/failed-to-load` row has no probes, so it has no naming fields:
 | `class_name` | string | The class. |
 | `instances_naming` | integer | Instances whose in-scope runs name the class as failed. |
 | `first_failed_at`, `last_failed_at` | timestamp or null | When the first and the latest manifest named the class. With no `environment`, they are the earliest first and the latest last across environments. `null` when no environment in scope has a row. |
-| `failing_for_days` | integer or null | Whole days from `first_failed_at` to the read. |
+| `failing_for_days` | integer or null | Whole days from `first_failed_at` to `as_of`. |
 
-`/failed-to-initialize` is worked out when the request arrives and never read from a snapshot. Its rows carry no naming fields:
+A `/failed-to-initialize` row carries no naming fields:
 
 ```json
 {
@@ -517,11 +525,11 @@ A `/failed-to-load` row has no probes, so it has no naming fields:
 | `carried_from` | array of strings | The supertypes that some in-scope run named and that the class's failure carries from, sorted. Empty when no named supertype carries the failure to the class. |
 | `instances_naming` | integer | Instances with an in-scope run that failed the class, named or carried. |
 | `first_failed_at`, `last_failed_at` | timestamp or null | As on `/failed-to-load`, from the manifests that named the class itself. `null` when no manifest from the scoped environments has named the class itself. |
-| `failing_for_days` | integer or null | Whole days from `first_failed_at` to the read. |
+| `failing_for_days` | integer or null | Whole days from `first_failed_at` to `as_of`. |
 
 ### `GET /services/{service}/unclassified`
 
-Classes a scan found but could not read or probe. It takes `class_prefix`, and the response is `{"classes", "total"}`, ordered by class name and then bucket. Each row has `class_name`, `bucket` (`unreadable` or `unprobed`) and `reason` (string). See [Inventory](inventory).
+Classes a scan found but could not read or probe. It takes `class_prefix`, and the response is `{"classes", "total", "as_of", "from_snapshot"}`, ordered by class name and then bucket. Each row has `class_name`, `bucket` (`unreadable` or `unprobed`) and `reason` (string). The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, and answers `202` while the snapshot is computing. See [Inventory](inventory).
 
 ### `GET /services/{service}/removed`
 
@@ -546,7 +554,7 @@ A class row also carries the [class naming fields](#class-naming-fields), and a 
 
 ### `GET /services/{service}/endpoints`
 
-Endpoints merged across the in-scope runs and identified by `verb`, `route_template` and `template_kind`. A regular expression, a servlet pattern and a path with the same text are two endpoints. The response is `{"endpoints", "total", "days", "watched_since"}`. `days` is the value the request used. The rows follow `order`.
+Endpoints merged across the in-scope runs and identified by `verb`, `route_template` and `template_kind`. A regular expression, a servlet pattern and a path with the same text are two endpoints. The response is `{"endpoints", "total", "capped_hidden", "days", "watched_since", "as_of", "from_snapshot"}`. `days` is the value the request used. The rows follow `order`. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, with every parameter applied to the snapshot, and answers `202` while the snapshot is computing. `days` then counts back from `as_of`.
 
 | Parameter | Value | Effect |
 |---|---|---|
@@ -554,6 +562,7 @@ Endpoints merged across the in-scope runs and identified by `verb`, `route_templ
 | `days` | A whole number, 1 to 36500 | The cutoff between `live` and `stale`. The default is 30. Every status accepts it, and `never-called` ignores it. Another value gets `400` with "days must be a whole number from 1 to 36500". |
 | `order` | `route`, `never_called_first` or `live_first` | `route`, the default, sorts by verb, then route template, then template kind. A client that pages with `offset` should keep it, since a status order moves rows between pages as calls arrive. `never_called_first` sorts `never-called`, then `stale`, then `live`. `live_first` sorts `live`, then `stale`, then `never-called`. Within a status the strongest case comes first: the earliest `first_known_at` for `never-called`, the oldest `last_called_at` for `stale` and the newest for `live`. Then come `module-disabled`, then `counts-behind` and `without-evidence` together, then `not-judged`, each by verb, route template and template kind. The order applies to the rows `status` keeps. Another value gets `400` with `order must be "route", "never_called_first", or "live_first"`. |
 | `framework` | A module name | Keeps endpoints from that framework module, matched exactly. |
+| `known_for_days` | A whole number, 1 to 36500 | Keeps only endpoints whose `first_known_at` is at least that many days before `as_of`. It applies after every other parameter, changes no `status`, and is independent of `days`. `total` and paging count the kept rows. `capped_hidden` counts the endpoints that match every other parameter, have `dates_capped` `true` and a `first_known_at` that is not old enough. Their true date can be older, so the request cannot tell their age. It is `0` without `known_for_days`. A snapshot serves a request with it. Another value gets `400` with "known_for_days must be a whole number from 1 to 36500". |
 | `outside` | `exclude` or `only` | Without it every endpoint is listed. `exclude` keeps the endpoints whose `handler_included` is not `false`, which are the service's own routes and the ones with no answer. `only` keeps the [outside routes](findings#outside-routes), the endpoints whose `handler_included` is `false`. `total` counts the rows it keeps. Another value gets `400` with `outside must be "exclude" or "only"`. |
 
 `class_prefix` matches the handler class. A row has these fields:
@@ -580,7 +589,7 @@ Each row also describes its handler with `handler_`-prefixed copies of the [meth
 
 ### `GET /services/{service}/optional-parameters`
 
-Optional-parameter probes merged across the in-scope runs, with the [method naming fields](#method-naming-fields) of the target function. The response is `{"optional_parameters", "total", "watched_since"}`, ordered by class, method, descriptor and parameter index. A full read withholds `never-supplied` for a parameter that an expired run supplied, and for a function first hit more than a day before any run reported the parameter. See [Never supplied](findings#never-supplied).
+Optional-parameter probes merged across the in-scope runs, with the [method naming fields](#method-naming-fields) of the target function. The response is `{"optional_parameters", "total", "watched_since", "as_of", "from_snapshot"}`, ordered by class, method, descriptor and parameter index. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, and answers `202` while the snapshot is computing. A full read withholds `never-supplied` for a parameter that an expired run supplied, and for a function first hit more than a day before any run reported the parameter. See [Never supplied](findings#never-supplied).
 
 | Parameter | Value | Effect |
 |---|---|---|
@@ -599,7 +608,7 @@ Optional-parameter probes merged across the in-scope runs, with the [method nami
 
 ### `GET /services/{service}/unreached-clusters`
 
-Unreached clusters, largest first and then by root. The route takes `class_prefix` and `known_for_days`, and a page counts clusters. The response is `{"clusters", "total", "as_of", "from_snapshot"}`. See [Unreached clusters](unreached-clusters) for what a cluster is. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes when the request has no `known_for_days`, and answers `202` while the snapshot is computing. A request with `known_for_days` is computed live.
+Unreached clusters, largest first and then by root. The route takes `class_prefix` and `known_for_days`, and a page counts clusters. The response is `{"clusters", "total", "as_of", "from_snapshot"}`. See [Unreached clusters](unreached-clusters) for what a cluster is. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes when the request has no `known_for_days`, and answers `202` while the snapshot is computing. A request with `known_for_days` is computed live. A scope whose clusters are [too large to resolve](unreached-clusters#a-graph-too-large) answers `422` with the error "the call graph of this scope is too large to resolve", from a snapshot and live alike.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -631,7 +640,9 @@ On a `class_finding` root, `class_name` and the [class naming fields](#class-nam
 
 ### `GET /services/{service}/call-edges`
 
-The resolved call graph. It takes `class_prefix`, which matches the caller's class. The response is `{"edges", "total"}`. Rows come in order of caller, callee, `kind`, `virtual`, `captured_count` and `guard`, with a `null` guard first. See [call graph](/docs/agent/call-graph).
+The resolved call graph. It takes `class_prefix`, which matches the caller's class. The response is `{"edges", "total", "as_of", "from_snapshot"}`, and `total` counts the edges that match. Rows come in order of caller, callee, `kind`, `virtual`, `captured_count` and `guard`, with a `null` guard first. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes and answers `202` while the snapshot is computing. `hits_total` and the other counts on a node are the counts when the snapshot was computed.
+
+A scope whose call graph is [too large to resolve](unreached-clusters#a-graph-too-large) answers `422` with the error "the call graph of this scope is too large to resolve". A scope whose only overrun is in the clusters, which also resolve test calls, answers `200`. See [call graph](/docs/agent/call-graph).
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -644,6 +655,109 @@ The resolved call graph. It takes `class_prefix`, which matches the caller's cla
 
 One pair of methods can have several rows, for example a call and a creation.
 
+### `GET /services/{service}/class-call-edges`
+
+The edges of `/call-edges` that have either end in one class: the calls the class makes, the calls it receives, and the bodies it creates or has created. A call from a method of the class to another method of it is one row.
+
+| Parameter | Value | Effect |
+|---|---|---|
+| `class` | A class name | Required, matched exactly. Without it the route answers `400` with "class is required". |
+
+The rows and the response are those of [`/call-edges`](#get-servicesservicecall-edges), in the same order, and the route takes `limit` and `offset`. A class with no edge gives `"edges": []` and `"total": 0`. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, answers `202` while the snapshot is computing, and answers `422` as `/call-edges` does.
+
+```sh
+curl -s -H "Authorization: Bearer $KEY" --get \
+  --data-urlencode "class=com.acme.Cart" --data-urlencode "limit=1" \
+  "https://app.otherlode.dev/api/v1/services/checkout/class-call-edges"
+```
+
+With `limit=1` the answer holds one edge in `edges`, and `total` counts every edge of the class.
+
+### `GET /services/{service}/method-call-edges`
+
+The edges of `/call-edges` that have one method as their caller or their callee: the methods it calls, the methods that call it, and the bodies it creates or has created. Tell them apart by `kind` and by whether `caller` or `callee` is the method.
+
+| Parameter | Value | Effect |
+|---|---|---|
+| `class`, `method_name`, `method_descriptor` | The method's class, name and descriptor | All three are required, each matched exactly. A missing one gets `400` with "class is required", "method_name is required" or "method_descriptor is required". |
+
+The rows and the response are those of [`/call-edges`](#get-servicesservicecall-edges), in the same order, and the route takes `limit` and `offset`. A method with no edge gives `"edges": []` and `"total": 0`. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, answers `202` while the snapshot is computing, and answers `422` as `/call-edges` does.
+
+```sh
+curl -s -H "Authorization: Bearer $KEY" --get \
+  --data-urlencode "class=com.acme.Cart" --data-urlencode "method_name=add" --data-urlencode "method_descriptor=(Lcom/acme/Item;)V" \
+  "https://app.otherlode.dev/api/v1/services/checkout/method-call-edges"
+```
+
+### `GET /services/{service}/graph-roots`
+
+The roots of the [code path graph](unreached-clusters#the-code-path-graph): every endpoint and every entry method, with the flags the graph's status filter reads. An entry method is a method that ran, that no endpoint handles, and that no caller which ran, or may have run, calls. A call from a class's static initialiser counts as a call from a method that ran when the initialiser ran and some method that ran calls into the class. An initialiser that ran with no such caller is an entry of its own, so the methods it calls are entry methods.
+
+Endpoints come first, in the order of `/endpoints` with `outside=exclude`. Entry methods follow, in the order of `/probes`, then the methods that only a call edge names, then the methods that only a cluster's `reached_from` row names.
+
+| Parameter | Value | Effect |
+|---|---|---|
+| `days` | A whole number from 1 to 36500 | The stale-after value, 30 by default. It judges the endpoint statuses and when a method is stale. The count runs back from `as_of`. |
+| `status` | `all`, `dead`, `cluster-under` or `stale` | Keeps the roots with that flag. `all` is the default, and any other value gets `400`. |
+| `search` | Text | Keeps the roots whose route, verb or any method they reach matches the text, ignoring case. A method matches on its class name, its method name and, for a Kotlin file facade or multi-file part, the file its class reads as. `ANY` matches the verb `*`. Blank text keeps every root. |
+
+The route takes `limit` and `offset`, which page the roots that match. The response is `{"roots", "total", "roots_total", "days", "as_of", "from_snapshot"}`. `total` counts the roots that match `status` and `search`, and `roots_total` counts every root. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, answers `202` while the snapshot is computing, and answers `422` when the call graph or the clusters are [too large to resolve](unreached-clusters#a-graph-too-large). A scope with no snapshot is read live, and the live read builds the whole graph first, so a `search` on it runs when you send it.
+
+Each root has the fields of its `kind`, and these on both:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `kind` | string | `endpoint` or `method`. |
+| `status` | string | An endpoint's [status](#get-servicesserviceendpoints) at `days`, or a method's: `never-loaded`, `not-judged`, `never-hit`, `stale` or `live`. |
+| `dead` | boolean | `true` for an endpoint that is never called. A handler that is a real method decides it, and otherwise the endpoint's status does. A method root is never dead. |
+| `stale` | boolean | `true` for a stale endpoint or a stale method. |
+| `cluster_under` | boolean | `true` when the root reaches the root of an [unreached cluster](unreached-clusters): a method that roots one, a method that holds the outcome that roots one, or a class that roots one. |
+
+An `endpoint` root also has `verb`, `route_template`, `template_kind`, `template_kind_label` and `handler`, which is `{"kind", "class_name", "method_name", "method_descriptor"}` or `null`. A `method` root has `class_name`, `method_name`, `method_descriptor`, `hits_total`, `recorded_hit` and `last_hit_at`.
+
+```sh
+curl -s -H "Authorization: Bearer $KEY" --get \
+  --data-urlencode "status=dead" --data-urlencode "limit=1" \
+  "https://app.otherlode.dev/api/v1/services/checkout/graph-roots"
+```
+
+### `GET /services/{service}/graph-closure`
+
+What a set of roots reaches in the code path graph: the endpoints, methods, classes and edges the graph draws for them, cut at a number of methods. Otherlode walks outward from the roots one step at a time, over calls, creations, handlers and static initialisers, and keeps the methods it meets first. The cut keeps the methods nearest the roots. With `search`, the cut keeps the roots first, then the methods on a shortest path from a root to each method the text matches that it reaches, roots in order, and then the methods nearest the roots. So a match deep under a root is in the answer when the budget holds the roots and the path to it.
+
+Name the roots with `root` or `cluster`, or leave both out and pick the roots as `/graph-roots` does.
+
+| Parameter | Value | Effect |
+|---|---|---|
+| `root` | A JSON object | Names one root. Repeat it for up to 100 roots. An endpoint is `{"kind": "endpoint", "verb", "route_template", "template_kind"}`, where `template_kind` defaults to `path`. A method is `{"kind": "method", "class_name", "method_name", "method_descriptor"}`. A class is `{"kind": "class", "class_name"}`, which roots a class's static initialiser. A root the graph does not hold is listed in `roots_not_found`. A root given twice is answered once, in the order of its first appearance, in `roots` or in `roots_not_found`. When none is held the route answers `400` with "no root names a node of the graph". |
+| `cluster` | A JSON object | Names an [unreached cluster](unreached-clusters) by its reference: `{"root_kind", "class_name", "method_name", "method_descriptor", "branch_index", "branch_key"}`, as `cluster` is served on a method and on a class. `root_kind` is one of `reached_from_hit`, `uncalled`, `called_only_by_tests`, `called_from_outside_scope`, `untaken_outcome` and `class_finding`, and an `untaken_outcome` root requires `branch_index`. A request that gives `cluster` twice, or names no such `root_kind`, answers `400`. `method_name` and `method_descriptor` are left out for a `class_finding` root, and `branch_index` and `branch_key` are given for an `untaken_outcome` root. The closure starts from the cluster's root, which is the method that holds the outcome for an `untaken_outcome` root and the class for a `class_finding` root, and from every method and class whose `cluster` is that cluster, however many [`/unreached-clusters`](#get-servicesserviceunreached-clusters) lists, and then walks as it does from a `root`. It can be given with `root`. `roots` holds the cluster's root, and `roots_total` counts it. A cluster the scope does not hold is listed in `roots_not_found` as its root, and when no root or cluster is held the route answers `400`. |
+| `budget` | A whole number from 1 to 2000 | How many methods to keep, 500 by default. A method root counts as a method. |
+| `days`, `status`, `search`, `limit`, `offset` | As on [`/graph-roots`](#get-servicesservicegraph-roots) | Without `root`, they pick the roots, in the order of `/graph-roots`. With `root` or `cluster`, only `days` and `budget` apply, and `status`, `search` and `offset` get `400`. |
+
+The response is `{"roots", "roots_not_found", "endpoints", "methods", "classes", "edges", "roots_total", "methods_total", "cut", "budget", "days", "as_of", "from_snapshot"}`. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, answers `202` while the snapshot is computing, and answers `422` as `/graph-roots` does.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `roots` | array | The roots kept, as `{"kind", ...}` objects in the shape of `root`. |
+| `roots_total` | integer | How many roots the filters keep, which `limit` and `offset` page. With `root`, how many of the named roots the graph holds. `roots` holds the page, so a `roots_total` above its length means roots are left out. |
+| `methods_total` | integer | How many methods the roots reach in all, method roots included. `search` does not change it. |
+| `cut` | boolean | `true` when `methods_total` is more than `budget`, so the answer holds the first `budget` methods and leaves out the rest. |
+| `endpoints` | array | The rows of [`/endpoints`](#get-servicesserviceendpoints) for the endpoints kept. |
+| `methods` | array | One object per method kept, described below. |
+| `classes` | array | The class of each method kept, and each class the walk entered through its static initialiser, described below. |
+| `edges` | array | Each edge between two things kept, as `{"from", "to", "kind", "virtual", "shown"}`. `from` and `to` name an endpoint (`kind`, `verb`, `route_template`, `template_kind`), a method (`kind`, `class_name`, `method_name`, `method_descriptor`) or a class (`kind`, `class_name`), which stands for its static initialiser. `kind` is `call`, `creates`, `handles` for an endpoint and its handler, or `initialises` for a call into or out of a static initialiser. `virtual` is `true` for a virtual call. `shown` is `true` only on an `initialises` edge that joins two classes and whose caller does not already call a method of the class. It is `false` on every other `initialises` edge, and on every `call`, `creates` and `handles` edge. |
+
+A method object has `class_name`, `method_name`, `method_descriptor`, `status`, `entry`, `stub`, `cluster`, `roots_cluster`, `outcome_clusters`, `naming`, `probe`, `node` and `outcomes`. `naming` holds the [method naming fields](#method-naming-fields) of the first row that names the method, in the order given under the class object below, or `null` when no row names it. A method that only a cluster row or a branch row names has `naming` though it has no `probe` and no `node`. `status` is as on `/graph-roots`. `entry` is `true` for an entry method. `stub` is `true` for a method that has no row of its own, because its probe has only outcome rows or it is only an endpoint's handler. A stub with no hits reads as `not-judged`. `cluster` is `{"root_kind", "class_name", "method_name", "method_descriptor", "branch_index", "branch_key"}` for the last [unreached cluster](unreached-clusters) that holds the method, or `null`. On an `untaken_outcome` root, `branch_index` and `branch_key` name the outcome, which tells apart the clusters of one method. `branch_key` is `null` for an outcome with no key, and both are `null` on every other kind of root. `roots_cluster` is `true` when that cluster is rooted at the method. `outcome_clusters` counts the clusters rooted at an outcome of the method. `probe` is the method's row on [`/probes`](#get-servicesserviceprobes), or `null`, `node` is its [graph node](#get-servicesserviceunreached-clusters) when it has no probe row but a call edge, and `outcomes` are the branch rows of the method on `/probes`.
+
+A class object has `class_name`, `naming`, `finding`, `initialiser_hits`, `initialiser_ran`, `cluster` and `roots_cluster`. `naming` holds the [class naming fields](#class-naming-fields) that a label is built from, which the class takes from its first named method, preferring one that is not a lambda body, or `null` when no method of the class is named. A lambda body names its own creator, so a class that takes its naming from one has no `created_in` and no `creation_ordinal`. The first row that gives a method its fields names it, taking the rows in this order: the method rows of `/probes`, the outcome rows of `/probes` that are not inlined copies, the ends of the call edges, then each unreached cluster's root, `reached_from` callers and members. A class with no method before its `class_finding` root takes the naming of that root until a row names one of its methods. `finding` is `never_initialized`, `never_instantiated`, `never_loaded` or `null`. `initialiser_ran` is `true` when the class's static initialiser ran, and `initialiser_hits` counts its hits. `cluster` and `roots_cluster` read as on a method.
+
+```sh
+curl -s -H "Authorization: Bearer $KEY" --get \
+  --data-urlencode 'root={"kind":"endpoint","verb":"POST","route_template":"/checkout"}' \
+  --data-urlencode "budget=50" \
+  "https://app.otherlode.dev/api/v1/services/checkout/graph-closure"
+```
+
 ### `GET /services/{service}/dependencies`
 
 Every dependency some in-scope run listed, merged across runs by `identity_key`. Rows come in status order (`unloaded`, `unreferenced`, `unreached`, `no-live-reference`, `failed-to-load`, `failed-to-initialize`, `counts-behind`, `without-evidence`, `stale`, `used`, `loaded`, `resources-only`) and then by `identity_key`. The route does not take `class_prefix`.
@@ -651,8 +765,9 @@ Every dependency some in-scope run listed, merged across runs by `identity_key`.
 | Parameter | Value | Effect |
 |---|---|---|
 | `status` | `all`, `unused`, or one status name | `all` is the default. `unused` keeps `unloaded`, `unreferenced`, `unreached` and `no-live-reference`. `failed-to-load`, `failed-to-initialize`, `counts-behind`, `without-evidence`, `stale` and `resources-only` claim no removal, so `unused` leaves them out. Another value gets `400` that lists every accepted value. |
+| `known_for_days` | A whole number, 1 to 36500 | Keeps only dependencies whose `first_known_at` is at least that many days before `as_of`. It applies after `status`. `total` and paging count the kept rows. `capped_hidden` counts the dependencies that match `status`, have `dates_capped` `true` and a `first_known_at` that is not old enough. Their true date can be older, so the request cannot tell their age. It is `0` without `known_for_days`. `listing_complete` and `instances_awaiting_listing` describe the whole listing and do not change. A snapshot serves a request with it. Another value gets `400` with "known_for_days must be a whole number from 1 to 36500". |
 
-The response is `{"dependencies", "total", "watched_since", "listing_complete", "instances_awaiting_listing"}`. When `listing_complete` is `false`, every row shown is right, but the list can be missing dependencies. See [Inventory](inventory) for what each status means.
+The response is `{"dependencies", "total", "capped_hidden", "watched_since", "listing_complete", "instances_awaiting_listing", "as_of", "from_snapshot"}`. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, and answers `202` while the snapshot is computing. When `listing_complete` is `false`, every row shown is right, but the list can be missing dependencies. See [Inventory](inventory) for what each status means.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -665,12 +780,23 @@ The response is `{"dependencies", "total", "watched_since", "listing_complete", 
 | `first_known_at`, `first_loaded_at`, `last_loaded_at`, `dates_capped` | | See [shared fields](#fields-every-response-uses). `first_loaded_at` and `last_loaded_at` are `null` for a dependency never loaded, and `last_loaded_at` is `null` when `dates_capped` is `true`. `last_loaded_at` is the arrival time of the latest batch that raised a loaded-class total, and can trail the true one by up to an hour. |
 | `sites` | array | The places in your code that reference the dependency. Filled only for `unreached`, `no-live-reference`, `failed-to-load` and `failed-to-initialize`. Every other status, `counts-behind` and `without-evidence` included, has `[]`. At most 50 entries. |
 | `sites_total` | integer | The true count of sites. |
+| `sbom` | object | What the build's SBOM states about the dependency, as described below. Every row has it. |
+
+The `sbom` object is `{"match", "reason", "coordinates", "version", "paths"}`. Its facts come from one run: the newest in-scope run, by start time, that lists the dependency and gave an SBOM match for it. A run that carried `fields_stripped` or a field Otherlode does not know is never that run, and neither is a run whose result breaks the agent's protocol, such as a found SBOM with no match for the dependency. When no in-scope run gave a match, the facts come from the newest in-scope run that lists the dependency and found no SBOM or could not read one.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `match` | string | `matched` means the agent matched the jar to one component of the SBOM. `not-listed` means no component fits the jar. `ambiguous` means the agent could not single out one component: more than one fits, or it could not read the jar's hash while the SBOM gives hashes. `no-sbom` means no in-scope run read an SBOM and the newest run that looked found none. `unreadable` means that run found one it could not read, and `reason` says why. `not-read` means no in-scope run that lists the dependency gave an SBOM result for it, as from an agent that does not read SBOMs. |
+| `reason` | string or null | Why the SBOM could not be read, as the agent reported it. `null` for every other `match`. |
+| `coordinates` | object or null | `{"group", "name", "version"}` of the matched component. `group` is `null` when the component has none. `null` unless `match` is `matched`. The dependency's `identity_key` and `identities` do not change. |
+| `version` | string or null | The service version of the run the facts come from, so you can see which build they describe. `null` for `not-read`, and when that run has no version. |
+| `paths` | array | Every direct dependency of the application that brings a matched component in, each with the shortest path from that dependency down to the component. A path is an array of `{"group", "name", "version"}` objects, in the shape of `coordinates`, and it includes both ends. A jar that is itself a direct dependency has a path of one element. When two shortest paths tie, the one whose component references sort first is the one shown. Paths are ordered by their direct dependency's reference. A path never runs through a component the SBOM marks optional or excluded, unless the run the facts come from matched that component. A matched dependency that only such components bring in has no paths. A reference that the SBOM's dependency list names but its components do not list reads as an element whose `name` is the reference, with a `null` `group` and an empty `version`. `[]` unless `match` is `matched`. |
 
 A site is `{"class_name", "method_name", "method_descriptor", "never_loaded", "counts_behind", "failed_to_load", "failed_to_initialize", "failed_since", "line"}` plus the [method naming fields](#method-naming-fields). `method_name` and `method_descriptor` are `null` on a class-level site, which then names the class in the naming fields. `never_loaded` is `true` for a site only a static baseline knows, in a class that reads as [never loaded](findings#never-loaded): no run in scope loaded it, and on a read with no `version` and no `active_within_days` the service has no record of it loading. `counts_behind` is `true` for a site only a static baseline knows, in a class that no run in scope loaded and that a run not yet settled could have loaded. Its `never_loaded` is then `false`. `failed_to_load` is `true` when that class failed to load, and `failed_since` is then the class's `first_failed_at`, or `null` when no environment in scope has a row for it. `failed_to_initialize` is `true` when the site is in a class that reads as failed to initialise.
 
 ### `GET /services/{service}/absent-references`
 
-Classes that your code references and that no class loader could find on some in-scope run that records references, such as code guarded by a check for an optional library. The route does not take `class_prefix`. The response is `{"absent_references", "total", "listing_complete", "instances_awaiting_listing"}`, ordered by class name. Each row has `class_name`, `sites` and `sites_total`, in the shape that `/dependencies` uses.
+Classes that your code references and that no class loader could find on some in-scope run that records references, such as code guarded by a check for an optional library. The route does not take `class_prefix`. The response is `{"absent_references", "total", "listing_complete", "instances_awaiting_listing", "as_of", "from_snapshot"}`, ordered by class name. Each row has `class_name`, `sites` and `sites_total`, in the shape that `/dependencies` uses. The route is [read from a snapshot](#routes-read-from-a-snapshot) for most scopes, and answers `202` while the snapshot is computing.
 
 ## Shared row fields
 
