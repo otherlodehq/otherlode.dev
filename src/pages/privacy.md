@@ -317,6 +317,6 @@ You can also complain to the Information Commissioner's Office at
 
 When this policy changes, we update the date at the top. Every version
 is kept in the website's public source at
-[github.com/otherlodehq/otherlode.dev](https://github.com/otherlodehq/otherlode.dev).
+[otherlode.dev/source/site](/source/site).
 If a change affects how we use your data, we tell customers before it
 takes effect.

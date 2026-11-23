@@ -28,7 +28,7 @@ Otherlode has three parts, and you need two of them. The agent and the optional 
 - **The collector** is optional and runs in your network. It receives what your agents send and forwards it to Otherlode. It can replace the string literals in branch conditions and switch case labels with a placeholder before anything leaves.
 - **Otherlode** is hosted. It stores each run, adds up the counts from every instance and works out the findings. You read them in the web app or through the [read API](/docs/server/api).
 
-The agent and the collector are open source under the Apache 2.0 licence, at [otherlode-agent](https://github.com/otherlodehq/otherlode-agent) and [otherlode-collector](https://github.com/otherlodehq/otherlode-collector) on GitHub.
+The agent and the collector are open source under the Apache 2.0 licence, at [otherlode-agent](https://github.com/otherlodehq/otherlode-agent) and [otherlode-collector](https://github.com/otherlodehq/otherlode-collector) on GitHub. Each has a mirror on GitLab: [otherlode-agent](https://gitlab.com/otherlodehq/otherlode-agent) and [otherlode-collector](https://gitlab.com/otherlodehq/otherlode-collector).
 
 ## What leaves your network
 

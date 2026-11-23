@@ -7,11 +7,11 @@ export const earlyAccessHref = '/early-access';
 /** A mailto link for an early access request, with the subject filled in. */
 export const earlyAccessMailto = `mailto:${contactEmail}?subject=${encodeURIComponent('Otherlode early access')}`;
 
-/** The open source agent's repository. */
-export const agentRepo = 'https://github.com/otherlodehq/otherlode-agent';
+/** The path that redirects to the open source agent's repository. */
+export const agentRepo = '/source/agent';
 
-/** The open source collector's repository. */
-export const collectorRepo = 'https://github.com/otherlodehq/otherlode-collector';
+/** The path that redirects to the open source collector's repository. */
+export const collectorRepo = '/source/collector';
 
 /** The agent release the site's examples download. */
 export const agentVersion = '0.1.0';

@@ -1,7 +1,9 @@
-// Cloudflare serves the files in dist/. Only POST /contact runs the code in
-// worker/, which checks an early access request and passes it to the Apps
-// Script in apps-script/. Every page a person sees is a static file, so
-// public/_headers applies to all of them.
+// Cloudflare serves the files in dist/. Only POST /contact and /source/*
+// run the code in worker/. /contact checks an early access request and
+// passes it to the Apps Script in apps-script/. /source/* redirects to a
+// repository on GitHub, or on the GitLab mirror while GitHub does not serve
+// it. Every page a person sees is a static file, so public/_headers applies
+// to all of them.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "otherlode-dev",
@@ -18,7 +20,7 @@
     "html_handling": "auto-trailing-slash",
     // A form POST is a navigation request, which never reaches the Worker
     // when not_found_handling is set, unless its path is listed here.
-    "run_worker_first": ["/contact"]
+    "run_worker_first": ["/contact", "/source/*"]
   },
   // Workers Logs would keep each request's metadata, its IP address
   // included, which the privacy policy does not allow for. `wrangler tail`
