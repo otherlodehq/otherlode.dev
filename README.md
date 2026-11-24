@@ -48,6 +48,7 @@ existing `dist/`.
 - `public/_headers`: the security headers Cloudflare sends, including the Content-Security-Policy.
 - `wrangler.jsonc`: the Cloudflare Worker that serves `dist/` and runs `worker/` for `/contact` only.
 - `worker/`: the code behind the early access form. `contact.ts` checks a request and passes it on; `index.ts` sends `/contact` to it and everything else to the static files.
+- `go/`: the separate Worker `otherlode-go` on `go.otherlode.dev`, which serves the `go-import` tags for Go module paths such as `go.otherlode.dev/collector`. `modules.ts` lists the modules and the git repository each lives in.
 - `src/content/docs/`, `src/layouts/Docs.astro`, `src/pages/docs/` and `src/lib/docs.ts`: the docs. See [Docs](#docs).
 - `apps-script/contact.gs`: the Google Apps Script that receives each request, adds it to a sheet and emails `hello@otherlode.dev`. It is pasted into Google, not deployed from here.
 
@@ -109,6 +110,30 @@ Then check that the security headers arrived:
 
 ```sh
 curl -sSI https://otherlode.dev/ | grep -iE '^(content-security-policy|strict-transport-security):'
+```
+
+### go.otherlode.dev
+
+The Worker `otherlode-go`, set up in `go/wrangler.jsonc`, serves
+`go.otherlode.dev` as its custom domain. It has no static assets and no
+build step. It answers `?go-get=1` on a module path, or on any package
+under it, with a `go-import` tag naming the module's git repository. It
+redirects a browser on a module path to the module's `/source/` link,
+and the bare host to `otherlode.dev`. Workers Builds does not deploy it,
+so deploy it from a clean `master` after a change under `go/`:
+
+```sh
+npx wrangler deploy -c go/wrangler.jsonc
+```
+
+The first deploy creates the DNS record and certificate for
+`go.otherlode.dev`. Then check that the tag arrives and that Go resolves
+the module through it. The second command lists the module's release
+tags, `v0.1.0` and later:
+
+```sh
+curl -sS 'https://go.otherlode.dev/collector/ingest?go-get=1' | grep go-import
+GOPROXY=direct go list -m -versions go.otherlode.dev/collector
 ```
 
 ## The early access form

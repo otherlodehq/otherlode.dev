@@ -1,0 +1,13 @@
+// Serves go-import tags for the Go module paths on go.otherlode.dev. It is a
+// Worker of its own, with no static assets, so the site never answers there.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "otherlode-go",
+  "main": "index.ts",
+  "compatibility_date": "2026-10-02",
+  "routes": [{ "pattern": "go.otherlode.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // Workers Logs would keep each request's IP address.
+  "observability": { "enabled": false }
+}
