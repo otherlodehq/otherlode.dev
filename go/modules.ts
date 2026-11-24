@@ -1,7 +1,7 @@
 /** The host whose paths are Go module paths. */
 export const goHost = 'go.otherlode.dev';
 
-/** The Go modules served here, keyed by the first path segment, with the git repository each lives in. */
+/** The Go modules served here, keyed by the first path segment: the git repository each lives in and where a browser goes. */
 export const goModules = {
   collector: {
     repo: 'https://gitlab.com/otherlodehq/otherlode-collector.git',

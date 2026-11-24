@@ -1,5 +1,4 @@
-// Serves go-import tags for the Go module paths on go.otherlode.dev. It is a
-// Worker of its own, with no static assets, so the site never answers there.
+// Serves go-import tags for the Go module paths on go.otherlode.dev.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "otherlode-go",
