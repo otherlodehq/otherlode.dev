@@ -260,13 +260,11 @@ Where to edit a page:
 - What the next release says: in `otherlode-agent` or
   `otherlode-collector`, in the same pull request as the code.
 
-ADRs 0001 and 0002 have the reasons.
-
 ### Versions
 
 The agent and collector docs keep a folder per release, such as
 `agent/v0.2.0/`, named for the release's tag. The highest version is the
-latest. ADR 0002 has the reasons.
+latest.
 
 - `/docs/agent/attach` is the latest release's page. Only these pages are
   in the sitemap and the search index.

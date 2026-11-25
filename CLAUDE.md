@@ -13,7 +13,7 @@ under `src/content/docs/` follow its `docs.md`.
   it to one line where it fits, and never more than three. Never restate
   what the code does. Never explain why a choice was made or why one
   construct was picked over another (e.g. "use X, not Y"). That reasoning
-  goes in an ADR.
+  goes in the commit message.
 - **Doc comments go on exported declarations only.** A declaration its
   module does not export and test code get none. The rule above covers
   them.
@@ -28,7 +28,7 @@ under `src/content/docs/` follow its `docs.md`.
   may still name a value another component requires, as a hard
   constraint.
 - **No comment or doc comment cites an ADR.** It says what the code
-  does or must do. The reasons stay in the ADR.
+  does or must do.
 
 ## Claims
 
@@ -77,7 +77,7 @@ Every code change gets an independent review before it lands on master.
 A reviewer that did not write the change reads the diff and the code it
 touches, without the author's reasoning, and looks for bugs. Fix or
 answer each blocking finding before the change lands. A change to site
-copy, docs, an ADR or a copy guide alone needs none, and nor does a code
+copy, docs or a copy guide alone needs none, and nor does a code
 edit with no behaviour in it, such as a typo or a rename inside one file.
 
 When a loaded skill prescribes how code is built and reviewed, such as
@@ -91,10 +91,10 @@ or a session id.
 
 ## Decisions
 
-Each decision's reasoning, rejected options and consequences live in its
-ADR under `docs/adr/`; a new decision gets a new ADR plus a line here.
+Each line is a decision this repo follows. A new decision gets a line
+here; this repo keeps no ADRs.
 
-- [0001](docs/adr/0001-the-docs-are-written-beside-the-code-and-published-here.md): Each repo writes its customer docs in `docs/site/`; a release or deploy opens a pull request that copies them to `/docs` here; the site's own layout and Pagefind, not Starlight; no inline scripts, with `'wasm-unsafe-eval'` added for Pagefind.
-- [0002](docs/adr/0002-agent-and-collector-docs-are-kept-per-release.md): Agent and collector docs keep a folder per release, fixed here when wrong about that release and never replaced by a later sync; the latest reads without a version and every release with one; a release menu, a "changed in" line and a changes page with line diffs against the previous release; start and server docs have no versions.
-- [0003](docs/adr/0003-go-module-paths-are-served-from-go-otherlode-dev.md): Go module paths live on `go.otherlode.dev`, served by a Worker of their own with no assets; each path's `go-import` tag names the module's git repository, the GitLab mirror while GitHub does not serve it.
-- [0004](docs/adr/0004-the-sites-agent-version-is-set-once-in-site-ts.md): The home page and the `start/` docs pin one agent release, set by `agentVersion` in `src/lib/site.ts`; a `start/` page writes `{{agentVersion}}` in its Markdown body; the build fails on a token left in a page.
+- Each repo writes its customer docs in `docs/site/`; a release or deploy opens a pull request that copies them to `/docs` here; the site's own layout and Pagefind, not Starlight; no inline scripts, with `'wasm-unsafe-eval'` added for Pagefind.
+- Agent and collector docs keep a folder per release, fixed here when wrong about that release and never replaced by a later sync; the latest reads without a version and every release with one; a release menu, a "changed in" line and a changes page with line diffs against the previous release; start and server docs have no versions.
+- Go module paths live on `go.otherlode.dev`, served by a Worker of their own with no assets; each path's `go-import` tag names the module's git repository, the GitLab mirror while GitHub does not serve it.
+- The home page and the `start/` docs pin one agent release, set by `agentVersion` in `src/lib/site.ts`; a `start/` page writes `{{agentVersion}}` in its Markdown body; the build fails on a token left in a page.
