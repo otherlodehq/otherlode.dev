@@ -70,7 +70,7 @@ A test run never adds a service to the list. A service appears only once a produ
 
 ## Read what ingest answers
 
-Ingest answers each payload with a status. An agent that sends straight to ingest gets the answer itself. It counts a payload as stored only on `202`. For any status other than a `2xx` it logs a `WARNING`, such as `otherlode: delta export failed, will retry next flush`, with `unexpected status <status>` on the line after it. For a `2xx` other than `202` the line after it reads `answered <status>, not 202, so the payload counts as not stored`. Either way it and keeps the payload to send again on its next flush.
+Ingest answers each payload with a status. An agent that sends straight to ingest gets the answer itself. It counts a payload as stored only on `202`. For any status other than a `2xx` it logs a `WARNING`, such as `otherlode: delta export failed, will retry next flush`, with `unexpected status <status>` on the line after it. For a `2xx` other than `202` the line after it reads `answered <status>, not 202, so the payload counts as not stored`. Either way it keeps the payload to send again on its next flush.
 
 A collector forwards each payload to Otherlode while the agent waits, and answers the agent from Otherlode's answer, as the last column says. It answers `202` only when Otherlode answered `202`. When Otherlode refuses a payload, the collector logs a line whose `error` field reads `backend returned <status>`, such as `backend returned 401 Unauthorized`.
 

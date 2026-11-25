@@ -40,15 +40,15 @@ Paste the ingest key from the last step. The agent reads it from `OTHERLODE_AUTH
 read -rs OTHERLODE_AUTH_TOKEN && export OTHERLODE_AUTH_TOKEN
 ```
 
-Start your service from the same shell, with the `-javaagent` flag before `-jar`. Set `serviceName` to the name you want to see in Otherlode, `includePackages` to your own code's package, `environment` to a name for where it runs, and `exportUrl` to Otherlode's ingest address:
+Start your service from the same shell, with the `-javaagent` flag before `-jar`. Set `serviceName` to the name you want to see in Otherlode, `includePackages` to your own code's package, `environment` to a name for where it runs, and `exportUrl` to Otherlode's ingest address. `staticBaselineEnabled=true` makes the agent list your classes once without loading them, so Otherlode can report the ones that never load:
 
 ```bash
 java \
-	-javaagent:otherlode-agent-{{agentVersion}}.jar=serviceName=shop,includePackages=com.acme.shop,environment=local,exportUrl=https://ingest.otherlode.dev \
+	-javaagent:otherlode-agent-{{agentVersion}}.jar=serviceName=shop,includePackages=com.acme.shop,environment=local,exportUrl=https://ingest.otherlode.dev,staticBaselineEnabled=true \
 	-jar shop.jar
 ```
 
-To list more than one package, separate them with a semicolon, as in `includePackages=com.acme.shop;com.acme.billing`. If you start your service with Gradle, a Spring Boot fat jar or a container instead, [Attach the agent](/docs/agent/attach) shows the flag for each.
+To list more than one package, separate them with a semicolon, as in `includePackages=com.acme.shop;com.acme.billing`. If you start your service with Gradle, a Spring Boot fat jar or a container instead, [Attach the agent](/docs/agent/attach) shows the flag for each. [Enable the baseline](/docs/agent/classes#enable-the-baseline) covers what the scan costs.
 
 The agent writes to stderr through the JVM's logger. Each message starts with `otherlode:`, and the logger puts its level in front, as in `INFO: otherlode:`, below a line with the time and the class that logged it. A healthy start prints one message that names the endpoint modules it installed:
 
@@ -72,7 +72,7 @@ Now use your service for a while, the way its users do. Call its endpoints and r
 
 ## Read the first report
 
-Click your service to open its Overview. The panel lists the findings, each with a count, such as **Never hit** for methods and condition paths that never ran and **Never called** for endpoints that received no request.
+Click your service to open its Overview. The panel lists the findings, each with a count, such as **Never hit** for methods and condition paths that never ran, **Never called** for endpoints that received no request and **Never loaded** for classes that no instance loaded.
 
 A new service has no report until the next refresh computes it, and until then the Overview says "Computing…". After that, the report trails the data by up to about 6 hours on the free plan, and about 20 minutes on the Team and Enterprise plans. So a call you just made can take that long to leave **Never hit**.
 
