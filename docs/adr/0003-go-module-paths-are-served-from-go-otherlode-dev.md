@@ -8,7 +8,7 @@ Decided on 2026-11-24, with collector ADR 0012, which moves the collector's Go m
 
 A Worker of its own, `otherlode-go` in `go/`, serves `go.otherlode.dev` as its custom domain. It has no static assets. A `GET` or `HEAD` on a module path, or on any package path under it, with `?go-get=1` gets a page holding one `go-import` tag. The tag names the module root and the git repository in `go/modules.ts`. Without `?go-get=1`, a module path redirects to the module's `/source/` link on the site, and the bare host redirects to `otherlode.dev`. Any other path is a 404. Every answer sends a CSP of `default-src 'none'` and `X-Robots-Tag: noindex`, and the Worker keeps no logs.
 
-The collector's tag names the GitLab mirror. GitHub does not serve the org's repositories to signed-out clients while its spam flag stands, and the Go module proxy fetches as one.
+The collector's tag names the GitLab mirror. GitHub does not serve the org's repositories to signed-out clients, and the Go module proxy fetches as one.
 
 ## Considered options
 
