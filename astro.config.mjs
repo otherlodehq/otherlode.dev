@@ -3,6 +3,8 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import rehypeTableScroll from './src/lib/rehype-table-scroll.mjs';
+import remarkAgentVersion from './src/lib/remark-agent-version.mjs';
+import { agentVersion } from './src/lib/site.ts';
 
 // The CSP in public/_headers allows only files from the site's own origin.
 // It has no 'unsafe-inline' and allows no data: URLs. So Astro writes every
@@ -32,6 +34,7 @@ export default defineConfig({
     // CSP blocks. Prism marks tokens with classes, and global.css colours
     // them.
     syntaxHighlight: 'prism',
+    remarkPlugins: [[remarkAgentVersion, { agentVersion }]],
     rehypePlugins: [rehypeTableScroll],
   },
   vite: {

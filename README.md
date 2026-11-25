@@ -305,6 +305,13 @@ The file's path gives its URL: `agent/v0.2.0/attach.md` is
 starts with `_` is not a page. A versioned section refuses a page named
 `changes`, since its changes page takes that path.
 
+A page under `start/` can write the agent release as `{{agentVersion}}`
+in its Markdown body. The build puts in `agentVersion` from
+`src/lib/site.ts`, so a release changes that one line. Front matter and
+the pages in other sections keep the token as written, and
+`scripts/check-tokens.mjs` fails the build when a page still holds it.
+A running `astro dev` keeps the old version until it restarts.
+
 `/docs` and `/docs/search`, and the header's Docs link, appear only once
 there is at least one page. Until then the build warns that the `docs`
 collection is empty, which is expected.

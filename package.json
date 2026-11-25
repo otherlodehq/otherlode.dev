@@ -8,10 +8,11 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/index-docs.mjs && node scripts/check-csp.mjs",
+    "build": "astro build && node scripts/index-docs.mjs && node scripts/check-csp.mjs && node scripts/check-tokens.mjs",
     "preview": "astro preview",
     "check": "astro check",
     "check:csp": "node scripts/check-csp.mjs",
+    "check:tokens": "node scripts/check-tokens.mjs",
     "verify": "astro check && npm run test && npm run build",
     "astro": "astro",
     "test": "vitest run"
