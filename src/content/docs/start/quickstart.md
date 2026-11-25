@@ -31,7 +31,7 @@ The agent sends this key with everything it sends, and the key names your tenant
 Download the agent jar from Maven Central:
 
 ```bash
-curl -fLO https://repo1.maven.org/maven2/dev/otherlode/otherlode-agent/0.1.0/otherlode-agent-0.1.0.jar
+curl -fLO https://repo1.maven.org/maven2/dev/otherlode/otherlode-agent/0.1.1/otherlode-agent-0.1.1.jar
 ```
 
 Paste the ingest key from the last step. The agent reads it from `OTHERLODE_AUTH_TOKEN`, and `read -s` keeps it off the screen and out of your shell history:
@@ -44,7 +44,7 @@ Start your service from the same shell, with the `-javaagent` flag before `-jar`
 
 ```bash
 java \
-	-javaagent:otherlode-agent-0.1.0.jar=serviceName=shop,includePackages=com.acme.shop,environment=local,exportUrl=https://ingest.otherlode.dev \
+	-javaagent:otherlode-agent-0.1.1.jar=serviceName=shop,includePackages=com.acme.shop,environment=local,exportUrl=https://ingest.otherlode.dev \
 	-jar shop.jar
 ```
 
