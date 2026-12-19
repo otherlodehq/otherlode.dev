@@ -7,12 +7,15 @@ import DocsVersionMenu from '../../components/DocsVersionMenu.astro';
 import Docs from '../../layouts/Docs.astro';
 import {
   changesHref,
+  clashingTitles,
   docsHref,
   latestHref,
   loadDocs,
+  pagerLabel,
   readingOrder,
   sidebarFor,
   sourceOf,
+  titleInSection,
   versionedHref,
   type DocsDoc,
   type DocsSectionDocs,
@@ -67,6 +70,7 @@ type Props =
 
 const props = Astro.props as Props;
 const latestSidebar = sidebarFor(props.all);
+const clashes = clashingTitles(props.all);
 
 const page =
   props.kind === 'page'
@@ -76,13 +80,16 @@ const page =
         const href = pinned ? versionedHref(doc) : latestHref(doc);
         const order = readingOrder(sidebar);
         const at = order.findIndex((item) => item.href === href);
+        const link = (item?: (typeof order)[number]) => item && { href: item.href, label: pagerLabel(doc, item.doc!) };
+        const shownTitle = titleInSection(clashes, doc);
         return {
           sidebar,
           href,
-          previous: order[at - 1],
-          next: order[at + 1],
+          previous: link(order[at - 1]),
+          next: link(order[at + 1]),
+          shownTitle,
           rendered: await render(doc.entry),
-          title: pinned ? `${doc.entry.data.title} (${doc.section.title} ${doc.version})` : doc.entry.data.title,
+          title: pinned ? `${doc.entry.data.title} (${doc.section.title} ${doc.version})` : shownTitle,
         };
       })()
     : undefined;
@@ -167,7 +174,13 @@ const page =
       <p class="docs-eyebrow" data-pagefind-ignore>
         {props.doc.section.title}
       </p>
-      <h1>{props.doc.entry.data.title}</h1>
+      <h1
+        data-pagefind-meta={!props.pinned && page.shownTitle !== props.doc.entry.data.title
+          ? `title:${page.shownTitle}`
+          : undefined}
+      >
+        {props.doc.entry.data.title}
+      </h1>
       {props.doc.version && <DocsVersionMenu sectionDocs={props.sectionDocs} doc={props.doc} />}
       <page.rendered.Content />
       <footer class="docs-page-footer" data-pagefind-ignore>

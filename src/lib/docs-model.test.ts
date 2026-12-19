@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { diffMarkdown } from './docs-diff';
 import {
   buildDocs,
+  clashingTitles,
   compareVersionsDescending,
   docHref,
   lastChange,
+  pagerLabel,
   releaseChanges,
   sourceOf,
+  titleInSection,
   versionedHref,
   type DocsEntry,
   type DocsSection,
@@ -136,5 +139,52 @@ describe('diffMarkdown', () => {
     expect(lines[0]).toEqual({ kind: 'skip', count: 8 });
     expect(lines.at(-1)).toEqual({ kind: 'skip', count: 7 });
     expect(lines.filter((l) => l.kind === 'same')).toHaveLength(4);
+  });
+});
+
+describe('clashingTitles and titleInSection', () => {
+  const all = buildDocs(
+    [
+      entry('start/overview', 'x', 'Overview'),
+      entry('start/troubleshooting', 'x', 'Troubleshooting'),
+      entry('agent/v0.1.0/endpoints', 'x', 'Endpoints'),
+      entry('agent/v0.1.0/goattach', 'x', 'Go attach'),
+      entry('agent/v0.1.0/kept', 'x', 'Kept page'),
+      entry('agent/v0.2.0/endpoints', 'x', 'Endpoints'),
+      entry('agent/v0.2.0/attach', 'x', 'Attach'),
+      entry('agent/v0.2.0/kept', 'x', 'Kept page'),
+      entry('go/v0.1.0/endpoints', 'x', 'Endpoints'),
+      entry('go/v0.1.0/attach', 'x', 'Go attach'),
+      entry('go/v0.1.0/troubleshooting', 'x', 'Troubleshooting'),
+    ],
+    sections,
+  );
+  const at = (id: string, version: string | undefined, slug: string) =>
+    all.find((s) => s.section.id === id)!.versions.find((v) => v.version === version)!.docs.find((d) => d.slug === slug)!;
+
+  it('finds titles that more than one section has at its latest version', () => {
+    expect([...clashingTitles(all)].sort()).toEqual(['Endpoints', 'Troubleshooting']);
+  });
+
+  it('ignores a title that another section shares only in an older release', () => {
+    expect(clashingTitles(all).has('Go attach')).toBe(false);
+  });
+
+  it('ignores a title that one section keeps across its releases', () => {
+    expect(clashingTitles(all).has('Kept page')).toBe(false);
+  });
+
+  it('adds the section to a clashing title and keeps a unique one bare', () => {
+    const clashes = clashingTitles(all);
+    expect(titleInSection(clashes, at('go', 'v0.1.0', 'endpoints'))).toBe('Endpoints (Go agent)');
+    expect(titleInSection(clashes, at('agent', 'v0.2.0', 'endpoints'))).toBe('Endpoints (Java agent)');
+    expect(titleInSection(clashes, at('agent', 'v0.2.0', 'attach'))).toBe('Attach');
+    expect(titleInSection(clashes, at('start', undefined, 'troubleshooting'))).toBe('Troubleshooting (Start)');
+  });
+
+  it('labels a pager link with its section only across a section boundary', () => {
+    const from = at('agent', 'v0.2.0', 'attach');
+    expect(pagerLabel(from, at('agent', 'v0.2.0', 'endpoints'))).toBe('Endpoints');
+    expect(pagerLabel(from, at('go', 'v0.1.0', 'endpoints'))).toBe('Endpoints (Go agent)');
   });
 });

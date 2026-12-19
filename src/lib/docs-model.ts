@@ -113,6 +113,30 @@ export function buildDocs<E extends DocsEntry>(entries: E[], sections: DocsSecti
     .filter((s) => s.versions.length > 0);
 }
 
+/** Returns the titles that pages in more than one section have, counting each section's latest version. */
+export function clashingTitles(all: SectionDocs[]): Set<string> {
+  const seen = new Map<string, Set<DocsSection>>();
+  for (const { section, versions } of all) {
+    for (const doc of versions[0].docs) {
+      const title = doc.entry.data.title;
+      seen.set(title, (seen.get(title) ?? new Set()).add(section));
+    }
+  }
+  return new Set([...seen].filter(([, sections]) => sections.size > 1).map(([title]) => title));
+}
+
+/** Returns a page's title, with its section added when the title is in `clashes`, such as `Endpoints (Go agent)`. */
+export function titleInSection(clashes: Set<string>, doc: Doc): string {
+  const title = doc.entry.data.title;
+  return clashes.has(title) ? `${title} (${doc.section.title})` : title;
+}
+
+/** Returns the label of a previous or next link from `from` to `to`: the title, with the section when `to` is in another one. */
+export function pagerLabel(from: Doc, to: Doc): string {
+  const title = to.entry.data.title;
+  return to.section === from.section ? title : `${title} (${to.section.title})`;
+}
+
 /** Returns the section a page belongs to. */
 export function sectionDocsOf<E extends DocsEntry>(all: SectionDocs<E>[], doc: Doc<E>): SectionDocs<E> {
   return all.find((s) => s.section === doc.section)!;
