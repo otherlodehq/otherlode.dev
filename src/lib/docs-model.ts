@@ -17,6 +17,8 @@ export interface DocsSection {
   id: string;
   /** The heading the sidebar shows. */
   title: string;
+  /** The section's name inside a sentence, such as `collector` or `Java agent`. */
+  noun: string;
   /** The repo and folder the pages come from, shown at the foot of each page. */
   source: { repo: string; path: string };
   /**

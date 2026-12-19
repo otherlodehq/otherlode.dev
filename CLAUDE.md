@@ -54,15 +54,15 @@ leave it alone, since every sentence there is a commitment.
 
 ## Docs
 
-The docs at `/docs` come from four places. `src/content/docs/start/` is
-written here. `agent/`, `collector/` and `server/` are copied from each
-source repo's `docs/site/` by `scripts/sync-docs.sh`. Edit `server/` in
-its source repo, since the next sync replaces it. `agent/` and
-`collector/` hold one folder per release. Fix a release's folder here
-when it is wrong about that release, since its job is to describe that
-release's code; the sync never replaces a release already on master. Put
-the same fix in the source repo's `docs/site/` when it still applies, or
-the next release copies the mistake again.
+The docs at `/docs` come from five places. `src/content/docs/start/` is
+written here. `agent/`, `collector/`, `go/` and `server/` are copied from
+each source repo's `docs/site/` by `scripts/sync-docs.sh`. Edit `server/`
+in its source repo, since the next sync replaces it. `agent/`,
+`collector/` and `go/` hold one folder per release. Fix a release's
+folder here when it is wrong about that release, since its job is to
+describe that release's code; the sync never replaces a release already
+on master. Put the same fix in the source repo's `docs/site/` when it
+still applies, or the next release copies the mistake again.
 
 A change to a how-to or a technical doc is done only after you run every
 command, step and check it describes and see the result it promises: the
@@ -96,5 +96,6 @@ here; this repo keeps no ADRs.
 
 - Each repo writes its customer docs in `docs/site/`; a release or deploy opens a pull request that copies them to `/docs` here; the site's own layout and Pagefind, not Starlight; no inline scripts, with `'wasm-unsafe-eval'` added for Pagefind.
 - Agent and collector docs keep a folder per release, fixed here when wrong about that release and never replaced by a later sync; the latest reads without a version and every release with one; a release menu, a "changed in" line and a changes page with line diffs against the previous release; start and server docs have no versions.
-- Go module paths live on `go.otherlode.dev`, served by a Worker of their own with no assets; each path's `go-import` tag names the module's git repository, the GitLab mirror while GitHub does not serve it.
+- Go agent docs live under `/docs/go/` as a versioned section titled "Go agent", copied from otherlode-go's `docs/site/` by its release job; the Java agent's section, still at `/docs/agent/`, is titled "Java agent".
+- Go module paths live on `go.otherlode.dev`, served by a Worker of their own with no assets; each path's `go-import` tag names the module's git repository, its GitLab repository while GitHub does not serve it.
 - The home page and the `start/` docs pin one agent release, set by `agentVersion` in `src/lib/site.ts`; a `start/` page writes `{{agentVersion}}` in its Markdown body; the build fails on a token left in a page.

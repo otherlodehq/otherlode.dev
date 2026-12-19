@@ -67,7 +67,7 @@ const changeLink = change ? `${changesHref(doc.section)}#${changeAnchor(change.v
 {
   doc.version !== latestVersion && (
     <p class="docs-version-old" data-pagefind-ignore>
-      These are the docs for {doc.section.title.toLowerCase()} {doc.version}. The latest release is {latestVersion}.
+      These are the docs for the {doc.section.noun} {doc.version}. The latest release is {latestVersion}.
     </p>
   )
 }

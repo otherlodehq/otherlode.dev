@@ -48,7 +48,7 @@ existing `dist/`.
 - `public/_headers`: the security headers Cloudflare sends, including the Content-Security-Policy.
 - `wrangler.jsonc`: the Cloudflare Worker that serves `dist/` and runs `worker/` for `/contact` only.
 - `worker/`: the code behind the early access form. `contact.ts` checks a request and passes it on; `index.ts` sends `/contact` to it and everything else to the static files.
-- `go/`: the separate Worker `otherlode-go` on `go.otherlode.dev`, which serves the `go-import` tags for Go module paths such as `go.otherlode.dev/collector`. `modules.ts` lists the modules and the git repository each lives in.
+- `go/`: the separate Worker `otherlode-go` on `go.otherlode.dev`, which serves the `go-import` tags for the Go module paths `go.otherlode.dev/collector` and `go.otherlode.dev/go`. `modules.ts` lists the modules and the git repository each lives in.
 - `src/content/docs/`, `src/layouts/Docs.astro`, `src/pages/docs/` and `src/lib/docs.ts`: the docs. See [Docs](#docs).
 - `apps-script/contact.gs`: the Google Apps Script that receives each request, adds it to a sheet and emails `hello@otherlode.dev`. It is pasted into Google, not deployed from here.
 
@@ -135,6 +135,10 @@ tags, `v0.1.0` and later:
 curl -sS 'https://go.otherlode.dev/collector/ingest?go-get=1' | grep go-import
 GOPROXY=direct go list -m -versions go.otherlode.dev/collector
 ```
+
+The tag for `go.otherlode.dev/go` names the otherlode-go repository on
+GitLab. While that repository is private, the tag arrives but Go cannot
+fetch the module.
 
 ## The early access form
 
@@ -243,7 +247,8 @@ order:
 | Section | Folder | Written in | Versions |
 |---|---|---|---|
 | Start | `start/` | this repo | none |
-| Agent | `agent/<version>/` | `otherlode-agent`, `docs/site/` | one folder per release |
+| Java agent | `agent/<version>/` | `otherlode-agent`, `docs/site/` | one folder per release |
+| Go agent | `go/<version>/` | `otherlode-go`, `docs/site/` | one folder per release |
 | Collector | `collector/<version>/` | `otherlode-collector`, `docs/site/` | one folder per release |
 | Findings and accounts | `server/` | `otherlode-server`, `docs/site/` | none |
 
@@ -257,12 +262,12 @@ Where to edit a page:
   release's code, so a fix is a normal pull request to this repo. If the
   same mistake is in the source repo's `docs/site/`, fix it there too,
   or the next release copies it again.
-- What the next release says: in `otherlode-agent` or
+- What the next release says: in `otherlode-agent`, `otherlode-go` or
   `otherlode-collector`, in the same pull request as the code.
 
 ### Versions
 
-The agent and collector docs keep a folder per release, such as
+The Java agent, Go agent and collector docs keep a folder per release, such as
 `agent/v0.2.0/`, named for the release's tag. The highest version is the
 latest.
 
@@ -337,7 +342,7 @@ It does not allow `eval` or inline scripts.
 
 `scripts/sync-docs.sh` copies a source repo's `docs/site/` folder,
 leaving out `README.md`, and opens a pull request on this repo, or
-updates the one already open. For the agent and collector it writes
+updates the one already open. For the Java agent, the Go agent and the collector it writes
 `<section>/<version>/` from the branch `docs-sync/<section>-<version>`
 and never touches another release's folder. Once a release's folder is
 on master, the script does nothing for that release, so a re-run of a
@@ -352,6 +357,8 @@ The source repos run it once their code has shipped:
   `release.yml`, after the GitHub release for a `v*.*.*` tag. An agent
   release can stop at a draft until its Central Portal deployment is
   published, so merge the pull request once the release is out.
+- `otherlode-go`: the `docs` job in `.gitlab-ci.yml`, after the full
+  suite passes on a `v*.*.*` tag.
 - `otherlode-server`: the `docs` job in `ci.yml`, after a deploy to
   production.
 

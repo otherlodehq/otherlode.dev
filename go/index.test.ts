@@ -24,6 +24,30 @@ describe('moduleFor', () => {
   });
 });
 
+describe('the go module', () => {
+  it('names the module for the module and the build tool under it', () => {
+    expect(moduleFor('/go')).toBe('go');
+    expect(moduleFor('/go/cmd/otherlode-go')).toBe('go');
+    expect(moduleFor('/goo')).toBeNull();
+  });
+
+  it('answers go-get with the module root, whatever package was asked for', async () => {
+    for (const path of ['/go?go-get=1', '/go/cmd/otherlode-go?go-get=1']) {
+      const res = await worker.fetch(get(path));
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain(
+        '<meta name="go-import" content="go.otherlode.dev/go git https://gitlab.com/otherlodehq/otherlode-go.git">',
+      );
+    }
+  });
+
+  it('redirects a browser to the module source', async () => {
+    const res = await worker.fetch(get('/go/cmd/otherlode-go'));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://otherlode.dev/source/go');
+  });
+});
+
 describe('the worker', () => {
   it('answers go-get with the go-import tag for the module root, whatever package was asked for', async () => {
     for (const path of ['/collector?go-get=1', '/collector/ingest?go-get=1', '/collector/cmd/otherlode-collector?go-get=1']) {

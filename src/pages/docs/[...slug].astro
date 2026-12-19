@@ -137,14 +137,14 @@ const page =
   props.kind === 'changes' && (
     <Docs
       title={`${props.sectionDocs.section.title} docs changes`}
-      description={`What changed in the ${props.sectionDocs.section.title.toLowerCase()} docs in each release.`}
+      description={`What changed in the ${props.sectionDocs.section.noun} docs in each release.`}
       sidebar={latestSidebar}
       currentHref={changesHref(props.sectionDocs.section)}
     >
       <p class="docs-eyebrow">{props.sectionDocs.section.title}</p>
       <h1>Docs changes</h1>
       <p>
-        Each release of the {props.sectionDocs.section.title.toLowerCase()} docs, newest first, against the release
+        Each release of the {props.sectionDocs.section.noun} docs, newest first, against the release
         before it.
       </p>
       <DocsChanges sectionDocs={props.sectionDocs} />

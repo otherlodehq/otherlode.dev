@@ -32,6 +32,7 @@ describe('parseSourcePath', () => {
   it('reads each known repository, with or without a trailing slash', () => {
     expect(parseSourcePath('/source/agent')).toEqual({ repo: 'otherlode-agent', rest: [] });
     expect(parseSourcePath('/source/collector/')).toEqual({ repo: 'otherlode-collector', rest: [] });
+    expect(parseSourcePath('/source/go/')).toEqual({ repo: 'otherlode-go', rest: [] });
     expect(parseSourcePath('/source/site')).toEqual({ repo: 'otherlode.dev', rest: [] });
   });
 
@@ -142,6 +143,12 @@ describe('handleSource', () => {
     const response = await handleSource(get('/source/agent/blob/master/README.md'), deps(github(404)));
     expect(response?.status).toBe(302);
     expect(response?.headers.get('location')).toBe('https://gitlab.com/otherlodehq/otherlode-agent/-/blob/master/README.md');
+  });
+
+  it('redirects the Go agent, which has no GitHub repository, to GitLab', async () => {
+    const response = await handleSource(get('/source/go/tree/master/cmd'), deps(github(404)));
+    expect(response?.status).toBe(302);
+    expect(response?.headers.get('location')).toBe('https://gitlab.com/otherlodehq/otherlode-go/-/tree/master/cmd');
   });
 
   it('answers HEAD as well as GET', async () => {

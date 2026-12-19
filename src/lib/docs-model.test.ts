@@ -13,8 +13,9 @@ import {
 } from './docs-model';
 
 const sections: DocsSection[] = [
-  { id: 'start', title: 'Start', source: { repo: 'otherlode.dev', path: 'src/content/docs/start' }, versioned: false },
-  { id: 'agent', title: 'Agent', source: { repo: 'otherlode-agent', path: 'docs/site' }, versioned: true },
+  { id: 'start', title: 'Start', noun: 'start', source: { repo: 'otherlode.dev', path: 'src/content/docs/start' }, versioned: false },
+  { id: 'agent', title: 'Java agent', noun: 'Java agent', source: { repo: 'otherlode-agent', path: 'docs/site' }, versioned: true },
+  { id: 'go', title: 'Go agent', noun: 'Go agent', source: { repo: 'otherlode-go', path: 'docs/site' }, versioned: true },
 ];
 
 function entry(id: string, body = 'Same text.', title = id.split('/').at(-1)!, order = 100): DocsEntry {
@@ -47,6 +48,11 @@ describe('buildDocs', () => {
     expect(() => buildDocs([entry('agent/v0.1.0/changes')], sections)).toThrow(/changes page/);
   });
 
+  it('shows no section that has no release yet', () => {
+    const all = buildDocs([entry('agent/v0.1.0/attach'), entry('start/how-it-works')], sections);
+    expect(all.map((s) => s.section.id)).toEqual(['start', 'agent']);
+  });
+
   it('refuses a page outside every section', () => {
     expect(() => buildDocs([entry('other/page')], sections)).toThrow(/not a section/);
   });
@@ -57,6 +63,13 @@ describe('sourceOf', () => {
     const all = buildDocs([entry('agent/v0.1.0/guides/attach'), entry('start/how-it-works')], sections);
     expect(sourceOf(all[1].versions[0].docs[0])).toBe('otherlode.dev/src/content/docs/agent/v0.1.0/guides/attach.md');
     expect(sourceOf(all[0].versions[0].docs[0])).toBe('otherlode.dev/src/content/docs/start/how-it-works.md');
+  });
+});
+
+describe('a Go agent page', () => {
+  it('is edited in its release folder here, not in the GitLab repository', () => {
+    const all = buildDocs([entry('go/v0.1.0/attach')], sections);
+    expect(sourceOf(all[0].versions[0].docs[0])).toBe('otherlode.dev/src/content/docs/go/v0.1.0/attach.md');
   });
 });
 

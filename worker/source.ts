@@ -5,6 +5,7 @@ export const sourcePrefix = '/source/';
 export const sourceRepos = {
   agent: 'otherlode-agent',
   collector: 'otherlode-collector',
+  go: 'otherlode-go',
   site: 'otherlode.dev',
 } as const;
 
