@@ -6,7 +6,7 @@ only client JavaScript is the docs search, served as a file.
 
 ## Run it
 
-Use Node 22 (see `.nvmrc`).
+Use Node 22.23.4 or later (see `.nvmrc`).
 
 ```sh
 npm install
@@ -67,7 +67,7 @@ Pages is deprecated in favour of Workers static assets.
 | Production branch | `master` |
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
-| Node version | 22.19 or later (`NODE_VERSION` in the build settings) |
+| Node version | 22.23.4 or later (`NODE_VERSION` in the build settings) |
 
 `html_handling` serves `privacy.html` at `/privacy`, and
 `not_found_handling` serves `404.html` with status 404. The preview
