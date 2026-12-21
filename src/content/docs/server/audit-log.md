@@ -96,7 +96,7 @@ Admins make these changes in Otherlode, so those events carry the admin's addres
 | Role changed | `user.role_changed` | A user's role changes. | Admin or operator | The user's email | `from → to` |
 | Email changed | `user.email_changed` | Directory sync gives a user the new email your directory holds. | Directory sync | The new email | `from → to` |
 | Email change refused | `user.email_change_refused` | Directory sync names a new email that is not on one of your verified domains, or renames a user who has never signed in and whose email is not on one, so the user keeps its email. | Directory sync | The user's email | `reason: outside_verified_domains` or `pending_off_verified_domains` |
-| Key created | `key.created` | An API key is created. | Admin or operator | The key's name | `scope`, `prefix` |
+| Key created | `key.created` | An API key is created. | Admin or operator | The key's name | `scope`, `prefix`, `expires_at`: a UTC time, or `never` |
 | Key revoked | `key.revoked` | A live API key is revoked. | Admin or operator | The key's name | `scope`, `prefix` |
 
 A deletion records **Session ended** for each session first, and then **User deleted**. `sessions_ended` counts them. [Manage API keys](api-keys) covers key names, scopes, and prefixes. The `prefix` is the key's visible prefix. The event never holds the key.
@@ -137,6 +137,7 @@ An operator's action on your tenant records an event with the actor kind operato
 |---|---|---|---|---|
 | Tenant created | `tenant.created` | An operator creates the tenant. | The tenant's name | None |
 | Ingest limit set | `tenant.limit_set` | An operator changes the tenant's ingest rate limit. | The tenant's name | `ingest_rps` and `ingest_burst`, or "default" for each when the operator clears the limit |
+| Read limit set | `tenant.read_limit_set` | An operator changes the tenant's read rate limit. Setting the limit it already has records nothing. | The tenant's name | `read_rps` and `read_burst`, or "default" for each when the operator clears the limit |
 | Retention period set | `tenant.retention_set` | An operator changes the tenant's retention period. Setting the period it already has records nothing. | The tenant's name | `from` and `to`, in days |
 | Environment cap set | `tenant.environment_cap_set` | An operator changes how many environments each of your services watches. Setting the cap it already has records nothing. | The tenant's name | `from` and `to`, in environments |
 | Service cap set | `tenant.service_cap_set` | An operator changes how many services your tenant tracks. Setting the cap it already has records nothing. | The tenant's name | `from` and `to`, in services, or `plan` when the plan's cap applies |

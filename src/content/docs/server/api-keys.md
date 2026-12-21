@@ -1,6 +1,6 @@
 ---
 title: Manage API keys
-description: Create an ingest or read key, copy its plaintext before the sheet closes, read the key list, revoke a key, and replace a key without a gap.
+description: Create an ingest or read key with an expiry, copy its plaintext before the sheet closes, read the key list, revoke a key, and replace a key without a gap.
 order: 40
 ---
 
@@ -24,13 +24,24 @@ To create a key, follow these steps.
 1. On the **API keys** page, click **Create key**.
 2. Enter a **Name**.
 3. Choose a **Scope**, **Ingest** or **Read**.
-4. Click **Create key**.
+4. Choose an **Expiry**.
+5. Click **Create key**.
 
 The sheet then shows the new key's plaintext, once.
 
 Click **Copy**, and put the key where it belongs before you click **Done**. If the browser refuses to copy, click the key to select all of it, then copy it yourself.
 
 Otherlode stores only a hash of the key. It cannot show the plaintext again, to you or to an operator. Closing the sheet clears the key from your browser as well.
+
+### Choose an expiry
+
+A key can expire. You choose the expiry when you create the key, and you cannot change it afterward. The choices are **No expiry**, **30 days**, **90 days**, and **365 days**, counted from the moment you create the key.
+
+The sheet starts at **90 days** for a read key and **No expiry** for an ingest key. It follows the scope you choose until you pick an expiry yourself. An ingest key defaults to no expiry because a collector whose ingest key has expired gets `401` and drops what it cannot send. Otherlode sends no warning before a key expires, so replace an expiring key before its date, as [Replace a key without a gap](#replace-a-key-without-a-gap) describes.
+
+A key that Otherlode creates at bootstrap never expires.
+
+The admin API takes `expires_in_days` when it creates a key, a whole number from 1 to 365. Without it, or with `null`, the key never expires. Any other value, including `0`, a fraction or a string, gets `400`. The `create-key` command takes `--expires-in-days` with the same range.
 
 ### Choose a name
 
@@ -49,11 +60,21 @@ If you did not copy the key, nothing can show it again. Revoke it and create ano
 
 ## Read the key list
 
-The page lists your live keys, newest first.
+The page lists your keys that are not revoked, newest first. It shows each key's scope, prefix, and creation time, and the following.
+
+- **Last used** is how long ago the key last authenticated a request, for an ingest key and a read key alike. It is accurate to about 5 minutes. A key that has not been used reads **never**.
+- **Expires** is the date the key stops working, or **never** for a key with no expiry.
+- **Status** is **Live**, **Revoked**, or **Expired**.
 
 A key made by Otherlode has the form `otl_` followed by random characters, and its prefix is `otl_` plus the next 8 characters. Compare a key in a config file or a log with the list by its prefix. The prefix is not enough to use the key.
 
-Revoked keys stay out of the table until you click **Show revoked keys (N)**, which lists them after the live keys.
+Revoked keys stay out of the table until you click **Show revoked keys (N)**, which lists them after the other keys.
+
+## Expired keys
+
+At the time in **Expires**, Otherlode rejects the key on its next request with `401`, the same answer as for a key that never existed. Ingest and read keys behave the same way.
+
+An expired key stays in the list as **Expired** until someone revokes it, and it keeps its name. You can still click **Revoke** in its row. Create a new key under another name, or revoke the expired key first and then reuse its name.
 
 ## Revoke a key
 
@@ -78,4 +99,4 @@ Replace a `read` key the same way. Update each script that calls the API, then r
 
 ## Audit events
 
-Each key you create or revoke is recorded in your tenant's audit log. See [Audit log](audit-log).
+Each key you create or revoke is recorded in your tenant's audit log, and the event for a new key records its expiry. See [Audit log](audit-log).
