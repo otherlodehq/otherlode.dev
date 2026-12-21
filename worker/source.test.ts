@@ -33,6 +33,7 @@ describe('parseSourcePath', () => {
     expect(parseSourcePath('/source/agent')).toEqual({ repo: 'otherlode-agent', rest: [] });
     expect(parseSourcePath('/source/collector/')).toEqual({ repo: 'otherlode-collector', rest: [] });
     expect(parseSourcePath('/source/go/')).toEqual({ repo: 'otherlode-go', rest: [] });
+    expect(parseSourcePath('/source/cli')).toEqual({ repo: 'otherlode-cli', rest: [] });
     expect(parseSourcePath('/source/site')).toEqual({ repo: 'otherlode.dev', rest: [] });
   });
 

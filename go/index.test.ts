@@ -48,6 +48,22 @@ describe('the go module', () => {
   });
 });
 
+describe('the CLI module', () => {
+  it('answers go-get with the module root for the package go install names', async () => {
+    const res = await worker.fetch(get('/cli/cmd/otherlode?go-get=1'));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain(
+      '<meta name="go-import" content="go.otherlode.dev/cli git https://gitlab.com/otherlodehq/otherlode-cli.git">',
+    );
+  });
+
+  it('redirects a browser to the module source', async () => {
+    const res = await worker.fetch(get('/cli/cmd/otherlode'));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://otherlode.dev/source/cli');
+  });
+});
+
 describe('the worker', () => {
   it('answers go-get with the go-import tag for the module root, whatever package was asked for', async () => {
     for (const path of ['/collector?go-get=1', '/collector/ingest?go-get=1', '/collector/cmd/otherlode-collector?go-get=1']) {

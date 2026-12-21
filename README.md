@@ -48,7 +48,7 @@ existing `dist/`.
 - `public/_headers`: the security headers Cloudflare sends, including the Content-Security-Policy.
 - `wrangler.jsonc`: the Cloudflare Worker that serves `dist/` and runs `worker/` for `/contact` only.
 - `worker/`: the code behind the early access form. `contact.ts` checks a request and passes it on; `index.ts` sends `/contact` to it and everything else to the static files.
-- `go/`: the separate Worker `otherlode-go` on `go.otherlode.dev`, which serves the `go-import` tags for the Go module paths `go.otherlode.dev/collector` and `go.otherlode.dev/go`. `modules.ts` lists the modules and the git repository each lives in.
+- `go/`: the separate Worker `otherlode-go` on `go.otherlode.dev`, which serves the `go-import` tags for the Go module paths `go.otherlode.dev/collector`, `go.otherlode.dev/go` and `go.otherlode.dev/cli`. `modules.ts` lists the modules and the git repository each lives in.
 - `src/content/docs/`, `src/layouts/Docs.astro`, `src/pages/docs/` and `src/lib/docs.ts`: the docs. See [Docs](#docs).
 - `apps-script/contact.gs`: the Google Apps Script that receives each request, adds it to a sheet and emails `hello@otherlode.dev`. It is pasted into Google, not deployed from here.
 
@@ -136,9 +136,8 @@ curl -sS 'https://go.otherlode.dev/collector/ingest?go-get=1' | grep go-import
 GOPROXY=direct go list -m -versions go.otherlode.dev/collector
 ```
 
-The tag for `go.otherlode.dev/go` names the otherlode-go repository on
-GitLab. While that repository is private, the tag arrives but Go cannot
-fetch the module.
+The otherlode-go and otherlode-cli repositories are private. Until each is
+public, the tag for its module arrives but Go cannot fetch the module.
 
 ## The early access form
 

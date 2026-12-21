@@ -6,6 +6,7 @@ export const sourceRepos = {
   agent: 'otherlode-agent',
   collector: 'otherlode-collector',
   go: 'otherlode-go',
+  cli: 'otherlode-cli',
   site: 'otherlode.dev',
 } as const;
 

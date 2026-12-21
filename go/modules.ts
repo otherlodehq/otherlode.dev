@@ -11,6 +11,10 @@ export const goModules = {
     repo: 'https://gitlab.com/otherlodehq/otherlode-collector.git',
     browse: 'https://otherlode.dev/source/collector',
   },
+  cli: {
+    repo: 'https://gitlab.com/otherlodehq/otherlode-cli.git',
+    browse: 'https://otherlode.dev/source/cli',
+  },
 } as const;
 
 /** Headers every answer carries. */
