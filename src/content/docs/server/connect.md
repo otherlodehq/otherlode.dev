@@ -77,7 +77,7 @@ A collector forwards each payload to Otherlode while the agent waits, and answer
 | Status | Body | Meaning | What the collector does |
 |---|---|---|---|
 | 202 | none | Otherlode accepted the payload. | Answers the agent `202`. |
-| 401 | `{"error":"unauthorized"}` | The `Authorization` header is missing or is not a bearer key, or the key is unknown or revoked. | Answers the agent `401`. |
+| 401 | `{"error":"unauthorized"}` | The `Authorization` header is missing or is not a bearer key, or the key is unknown, revoked or expired. | Answers the agent `401`. |
 | 403 | `{"error":"this route needs an ingest key"}` | The key is valid but has the `read` scope. | Answers the agent `403`. |
 | 403 | `{"error":"redaction_required"}` | Your tenant [requires redacted payloads](require-redaction), and the payload carried no fingerprint, or a malformed one. | Answers the agent `403`. |
 | 403 | `{"error":"redaction_secret_mismatch"}` | Your tenant requires redacted payloads, and the payload carried the fingerprint of another secret. | Answers the agent `403`. |
@@ -92,6 +92,6 @@ Ingest answers 400 for a body that is not valid protobuf, lacks a service name, 
 
 ### The ingest limit
 
-Each tenant has one limit on ingest requests, shared by all its ingest keys and by every agent and collector that sends with them. A second key does not raise it. When the tenant is over the limit, ingest answers 429 and a `Retry-After` header with a whole number of seconds, at most 600. The read API has no such limit.
+Each tenant has one limit on ingest requests, shared by all its ingest keys and by every agent and collector that sends with them. A second key does not raise it. When the tenant is over the limit, ingest answers 429 and a `Retry-After` header with a whole number of seconds, at most 600. The read API has a [rate limit](api#rate-limit) of its own.
 
 An operator sets the limit for a tenant. To ask for a higher one, email [support@otherlode.dev](mailto:support@otherlode.dev). The agent keeps a payload that got a 429 and sends it again, so a short burst loses nothing.

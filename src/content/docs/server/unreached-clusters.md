@@ -4,7 +4,7 @@ description: What the Unreached clusters page lists and leaves out, how Otherlod
 order: 100
 ---
 
-An unreached cluster groups never-hit methods under the one root whose deletion removes them all. The agent sends the call edges and Otherlode builds the clusters across your runs. The agent's [call graph page](/docs/agent/call-graph) defines a call edge, how a cluster forms and the kinds of root. This page covers how Otherlode shows them: the **Unreached clusters** page in the Findings group, and the code path graph on the service overview and on each class page.
+An unreached cluster groups never-hit methods under the one root whose deletion removes them all. A Go method whose callers were not recorded is never a member, as [Root kinds](#root-kinds) says. The agent sends the call edges and Otherlode builds the clusters across your runs. The agent's [call graph page](/docs/agent/call-graph) defines a call edge, how a cluster forms and the kinds of root. This page covers how Otherlode shows them: the **Unreached clusters** page in the Findings group, and the code path graph on the service overview and on each class page.
 
 Otherlode computes clusters over the runs in the [scope](scope) you have selected. Changing the environment, the version or the seen-within part of the scope can change a cluster's root and members. For the scopes people open most, Otherlode computes them in the background with the report, and the page and the graph read the stored result, with the page's **As of** saying when it was computed. **Known for at least (days)** changes the clusters themselves, so with it set the page computes them when you open it. Any other scope is computed when you open it too. The code path graph draws the stored clusters, endpoints, class findings, probes and calls of a snapshot scope. See [the snapshots](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots).
 
@@ -36,9 +36,9 @@ The table lists the largest cluster first, then orders equal sizes by root. Each
 The root cell reads by the kind of root.
 
 - A method root shows the class and method. A lambda body reads as its class and then a label such as "`Runnable` lambda in `main` at line 60", and a top-level function reads as `handleCheckout in CheckoutServer.kt`. [Inventory](inventory) describes the class page.
-- A branch that never ran reads as the [Never hit](findings) list reads its condition, then "in" the method that holds it and the condition's location. The method has hits, so the cluster does not list it as a member.
-- A class finding root reads as the class and its finding, such as "AuditLog, never initialised".
-- A root that a method with hits calls adds "called from" and those methods. A caller that the compiler generated carries a label such as "(Kotlin data-class method)".
+- A branch that never ran reads as the [Never hit](findings) list reads its condition, then "in" the method that holds it and the condition's location. The method has hits, so the cluster does not list it as a member. A branch root in a Go method holds no Go method while a Go run in scope has not recorded its call edges (see [Root kinds](#root-kinds)).
+- A class finding root reads as the class and its finding, such as "AuditLog, never initialised". A Go class finding root holds no Go method while a Go run in scope has not recorded its call edges.
+- A root that a method with hits calls adds "called from" and those methods. A caller that the compiler generated carries a label such as "(Kotlin data-class method)". A Go caller in a file with Go's generated-code header carries "(function in a generated file)".
 
 When tests call an uncalled root but no complete static baseline rules out another caller, the cell adds this line: "Tests call it. No run in scope has a complete static baseline, so a class that never loaded is not checked."
 
@@ -52,10 +52,22 @@ The **Root kind** column uses these labels. The label adds the outside caller wh
 | reached from hit | A method that a method with hits calls, with the call not behind a branch that never ran. | [Root kinds](/docs/agent/call-graph#root-kinds) |
 | branch never taken | A branch outcome that never ran, in a method that has hits. | [An untaken outcome roots the cluster behind it](/docs/agent/call-graph#an-untaken-outcome-roots-the-cluster-behind-it) |
 | class never loaded, class never initialised, class never instantiated | A class that holds that class finding. | [Classes](/docs/agent/classes) |
-| called from outside scope | A method that nothing in scope calls, with an outside caller. | [Outside callers](/docs/agent/call-graph#outside-callers) |
+| called from outside scope | A method with an outside caller and no caller in scope. A Go method whose callers were not recorded reads it when every caller it has in scope never ran. | [Outside callers](/docs/agent/call-graph#outside-callers) |
 | called only by tests | A method that nothing in scope calls and a test calls. | [Test runs](/docs/agent/test-runs) |
+| callers not recorded | A Go method with no caller in scope, or only callers that never ran, while a Go run in scope did not record its call edges or a stripped run is in scope. | |
 
-The outside caller reads "overrides a method of HttpHandler" or "annotated @EventListener". The label changes only the root's kind. The method stays never hit and still joins the cluster of a never-hit caller. Otherlode reports an outside caller on method roots only, never on a branch or class root.
+A Go run records its call edges when every manifest it sent says its call edges are recorded and whole. The Go agent says so only when you set `OTHERLODE_CALL_EDGES_RECORDED=true` and the run's build lost no edge it knows of. A Go run that has not sent a manifest yet has not recorded them. A stripped run in scope counts as one that has not, since a collector can strip the field that says a run is Go. A Go run that did not record them may have sent none or only some of its callers, so nothing proves that no method calls a method of that run. While any Go run in scope has not recorded its call edges, a Go method never joins another method's cluster as a member, since a caller of it may be missing and deleting the root may not remove it. It is a root of its own when nothing in scope calls it, or when every call to it comes from a method that never ran or from a branch that never ran. It then reads callers not recorded. A caller that may have run, such as one whose counts have not arrived, keeps it from rooting, as it does for any method. A Go method with an outside caller reads called from outside scope instead, and one that a method with hits calls still reads reached from hit. The method stays never hit. A cluster that such a Go method starts holds no other Go method, and a cluster that a branch outcome or a class finding starts holds none either. Each Go method that would have been a member is listed as a root. A JVM method is never affected, and nor is a Go method when every Go run in scope recorded its call edges and no run in scope is stripped. A callers not recorded root keeps that kind when tests call it.
+
+The outside caller reads "overrides a method of HttpHandler" or "annotated @EventListener". A Go method can read "overrides a method of" an interface too, or one of these four.
+
+| Outside caller | What it means |
+|---|---|
+| set in var example.com/demo.handlers, or set in a package variable | The initialiser of a package variable refers to the function, or reaches the method through a conversion to an interface. That reference sits in no function, so Otherlode records no caller for it. A variable named `_` shows as a package variable. |
+| named by //go:linkname | A `//go:linkname` directive names the function, so code Otherlode does not see may call it. |
+| exported to C | An `//export` directive exports the function to C. |
+| in a package with assembly | The function's package has assembly, which may call it. |
+
+The label changes only the root's kind. The method stays never hit and still joins the cluster of a never-hit caller. Otherlode reports an outside caller on method roots only, never on a branch or class root.
 
 A root is called only by tests when all of these hold.
 
@@ -70,7 +82,7 @@ Without that baseline the root stays uncalled and keeps its test callers. A root
 
 A test caller is a method of a test class that has a call edge to production code. A test class is a class that no production run of the service names, in any environment, and that no production run ever loaded, even one whose data has since been removed. So a class that loads only in production is never a test class. The tests come from your [test runs](/docs/agent/test-runs). The scope selector does not apply to them, and they never change which methods are roots or what a cluster holds. **Test runs** in the top bar's evidence list counts the test runs the service holds. When it reads "none", no test callers show.
 
-Otherlode names a test as `PayTest.refunds`, with "(line 31)" added when it knows the line. A lambda or anonymous class in a test reads as the test method that creates it. A test body that a constructor creates, as in a Kotest spec, reads as its class alone with its line, such as `SpecTest (line 18)`. A test that only reads a static field of a class the cluster holds whole is named as a caller of that class.
+Otherlode names a test as `PayTest.refunds`, with "(line 31)" added when it knows the line. A lambda or anonymous class in a test reads as the test method that creates it. A Go test function reads as its name, such as `TestPlace (line 12)`, and a method of a type that a test file declares reads as `Type.Method`. A closure in a Go test reads as the test that holds it, and a test in an external test package reads the same as one in the package. A test body that a constructor creates, as in a Kotest spec, reads as its class alone with its line, such as `SpecTest (line 18)`. A test that only reads a static field of a class the cluster holds whole is named as a caller of that class.
 
 ### The expanded row
 
@@ -107,7 +119,7 @@ Otherlode judges clusters over production runs only, and only for code it can ju
 - **Code the service has recorded a hit of.** On a read that names no version and no seen-within window, a method, a branch outcome or a generated method with no hits in scope that the service has recorded a hit of counts as hit. It is no root and joins no cluster, and the never-hit code it calls can root a cluster as the callee of hit code. The panel still shows its hits in scope. A read that names a version or a seen-within window leaves the record out.
 - **A branch outcome Otherlode withholds.** A keyless outcome with no hits, in an environment that has lost a production run, makes no claim, since the removed run may hold its only hit. It is no root and joins no cluster, and a call it guards roots nothing. The graph draws it as not judged, and its tooltip gives the reason.
 - **A method called from two clusters.** It belongs to neither, since deleting one root would leave it called. It stays on the Never hit list.
-- **A cycle of never-hit methods with no outside caller.** It has no root, so no cluster lists it.
+- **A cycle of never-hit methods with no outside caller.** It has no root, so no cluster lists it. While a Go run in scope has not recorded its call edges, a cycle of Go methods lists each method as a root instead.
 - **A branch or class root that holds only itself.** The Never hit list or the class finding already says everything there, so the page lists no cluster.
 
 ## The code path graph
@@ -132,7 +144,7 @@ With no endpoint and no entry method to draw, the graph area shows one of these 
 
 - "No run in scope." No run matches the scope.
 - "Nothing judged." Every run that matches the scope is a stripped run, from a collector older than its agent or with fields Otherlode does not know. Such a run makes no claim, so it is not in scope.
-- "No endpoints or entry methods to draw". The service has runs in scope, but none of them knows an endpoint that is not an [outside route](findings#outside-routes), or an entry method. The graph area also shows this when the service's report could not load. When an in-scope run reported a framework marker, Otherlode's label for each marker follows, such as "A grpc-java server started". Routing the agent does not count was set up in that run. See [Routing whose routes are not counted](inventory#routing-whose-routes-are-not-counted).
+- "No endpoints or entry methods to draw". The service has runs in scope, but none of them knows an endpoint that is not an [outside route](findings#outside-routes), or an entry method. The graph area also shows this when the service's report could not load. When an in-scope run reported a framework marker, Otherlode's label for each marker follows, such as "A grpc-java server started". Each endpoint module the Endpoints page lists as switched off follows, with its kind, such as "chi-5: The build did not weave the module". See [Framework markers](inventory#framework-markers) and [Endpoints](inventory#endpoints).
 
 A scope whose call graph is too large to resolve shows "The call graph is too large to resolve." in the graph area. See [A graph too large](#a-graph-too-large).
 

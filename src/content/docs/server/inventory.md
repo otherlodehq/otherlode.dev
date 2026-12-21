@@ -17,7 +17,7 @@ A service appears once a production run has reached Otherlode. A service that on
 | Column | What it shows |
 |---|---|
 | **Service** | The service name. It opens the service's Overview in the environment you last picked for this service in this browser, if the service still has it, and otherwise in every environment. A service that isn't tracked reads "Not tracked" after its name, has no counts and doesn't open. |
-| **Never hit**, **Never called**, **Never loaded**, **Unused dependencies** | The service's count for each finding in every environment, the same numbers the panel shows with no environment picked. A count links to that finding's page in every environment. A count with a `~` waits on an incomplete dependency listing, as in the panel. While Otherlode computes the service's findings, each count reads `–` and its tooltip says "Computing…", or when the last refresh failed. A service with no watched environment has no counts. |
+| **Never hit**, **Never called**, **Never loaded**, **Unused dependencies** | The service's count for each finding in every environment, the same numbers the panel shows with no environment picked. A count links to that finding's page in every environment. A count with a `~` waits on an incomplete dependency listing, as in the panel. While Otherlode computes the service's findings, each count reads `–` and its tooltip says "Computing…", or when the last refresh failed. A service with no watched environment has no counts, and a service whose judged runs in every environment are all Go runs reads `–` for **Never loaded** while it has no never-loaded class. |
 | **Environments** | The service's watched environments. The environment `none` reads "not named". A count such as "2 not tracked" gives the environments past the service's [environment cap](scope#a-service-watches-at-most-10-environments), and its tooltip names them. |
 | **Instances** | The number of distinct instances with a production run, in any environment. |
 | **Last seen** | How long ago any production run of the service last reported. A service whose runs have all expired reads "never". |
@@ -120,7 +120,7 @@ Each endpoint has one status.
 
 | Status | Meaning |
 |---|---|
-| **Module disabled** | The framework module switched itself off in an in-scope run, or on a full read has ever switched off in the environment, so some calls were not counted. An endpoint called within **Stale after (days)** reads **Live** instead. |
+| **Module disabled** | The framework module switched itself off in an in-scope run, or on a full read has ever switched off in the environment, so some calls were not counted. A `hook_unmatched` disable of `echo-4` or `echo-5` marks the endpoints of both, and so does one of `chi-5` or `chi-1`. An endpoint called within **Stale after (days)** reads **Live** instead. |
 | **Live** | The endpoint was called, and its last call is within **Stale after (days)**. |
 | **Counts behind** | A run that knows the endpoint has counts that have not all arrived, and the endpoint is not live. |
 | **Without evidence** | The endpoint would read **Never called**, but no run that reports it is [evidence](findings#without-evidence) about it. |
@@ -132,9 +132,9 @@ A star after a row's first known date means the date is capped to the runs in sc
 
 Framework, discovery source and handler come from the in-scope instance that reported the endpoint most recently.
 
-When any in-scope run switched an endpoint module off, the page lists each module with its kind and the agent's reason. A module whose hook matched no method reads "A hook matched no method on the framework class it hooks", followed by the agent's detail. A module that hit a framework release it was not built for reads "The framework release differs from the one the module was built for" and the error, such as `java.lang.NoSuchMethodError: ...`. The kind and reason come from the newest in-scope run that disabled the module. On a full read, the page also lists a module the environment's record names after the run that disabled it has expired, with the kind and reason it last reported. A module the agent's configuration kept off reads "The agent's configuration kept the module off". That is your setting, not a failure. A Micronaut module on a runtime it cannot count requests on reads "The runtime has no dispatch point the module counts requests at" and declares no endpoint. Without a kind, the notice reads "The agent did not say why"; for a kind Otherlode does not name, it says a newer agent sent it.
+When any in-scope run switched an endpoint module off, the page lists each module with its kind and the agent's reason. A module whose hook matched no method reads "A hook matched no method on the framework class it hooks", followed by the agent's detail. A Go module the build did not weave reads "The build did not weave the module", followed by the agent's detail. A module that hit a framework release it was not built for reads "The framework release differs from the one the module was built for" and the error, such as `java.lang.NoSuchMethodError: ...`. The kind and reason come from the newest in-scope run that disabled the module. On a full read, the page also lists a module the environment's record names after the run that disabled it has expired, with the kind and reason it last reported. A module the agent's configuration kept off reads "The agent's configuration kept the module off". That is your setting, not a failure. A Micronaut module on a runtime it cannot count requests on reads "The runtime has no dispatch point the module counts requests at" and declares no endpoint. Without a kind, the notice reads "The agent did not say why"; for a kind Otherlode does not name, it says a newer agent sent it.
 
-When any in-scope run reported a framework marker, a notice titled "Routes not counted" lists each marker by Otherlode's label and says the endpoint list leaves those routes out. See [Routing whose routes are not counted](#routing-whose-routes-are-not-counted).
+When any in-scope run reported a framework marker, a notice titled "Framework markers" lists each marker by Otherlode's label. See [Framework markers](#framework-markers).
 
 The page has three filters besides **Class prefix**.
 
@@ -146,9 +146,9 @@ The page has three filters besides **Class prefix**.
 
 **Never called** and **Stale** show findings. [Findings](findings) describes what each claims and leaves out, and the **Never called** item in the Findings group opens this page with that status.
 
-### Routing whose routes are not counted
+### Framework markers
 
-A framework the agent has no module for reports no endpoint, which reads the same as a service that serves none. The agent's [endpoints page](/docs/agent/endpoints#frameworks-with-no-module) describes the markers it reports for this. A marker is an observation: the agent saw one framework's routing set up. Otherlode decides whether an agent version counts that routing's routes. It lists a marker only when no module of the run's agent version counts them.
+A framework the agent has no module for reports no endpoint, which reads the same as a service that serves none. The agent's [endpoints page](/docs/agent/endpoints#frameworks-with-no-module) describes the markers it reports for this. A marker is an observation. For a JVM marker Otherlode names, the agent saw one framework's routing set up. For a Go marker Otherlode names, the binary links one framework's package. A Go marker does not say the service serves routes with that framework. Otherlode lists a marker only when it does not judge that the run's agent version covers what the marker reports.
 
 The notice words each marker as the claim the agent observed and no wider. The labels are:
 
@@ -163,6 +163,11 @@ The notice words each marker as the claim the agent observed and no wider. The l
 | A Helidon 4 web server serving its HttpRouting started | A Helidon 4 `WebServer` started, which serves Helidon's own `HttpRouting`. Helidon MP starts the same server for its JAX-RS resources. |
 | Struts 2's dispatcher started | Struts 2's dispatcher started. |
 | Grails' dispatcher servlet configured to serve | Grails created the dispatcher servlet that serves its URL-mapped controllers, in a servlet web server context or a WAR deployment, whether or not requests are accepted. |
+| The binary links gin | A Go binary links `github.com/gin-gonic/gin`, whether or not the service serves routes with it. |
+| The binary links chi | A Go binary links `github.com/go-chi/chi` or `github.com/go-chi/chi/v5`. |
+| The binary links echo | A Go binary links `github.com/labstack/echo`, or its `/v4` or `/v5` module. |
+| The binary links gorilla/mux | A Go binary links `github.com/gorilla/mux`. |
+| The binary links gRPC | A Go binary links `google.golang.org/grpc`, a client-only service included. |
 
 A marker id Otherlode does not name reads "A newer agent reported marker" and the id. The marker is kept per run and goes when the run does. The report's [`framework_markers`](api#get-servicesservicereport) field serves the same list.
 
@@ -175,17 +180,17 @@ The Dependencies page lists each library that an in-scope run found, merged by i
 | Column | What it shows |
 |---|---|
 | **Dependency** | Its `group:artifact` and versions. A shaded jar shows several lines, since it's one dependency with several identities. |
-| **Loaded classes** | `12 / 340` when the jar's class count is known, and `12` when it is not. The loaded figure is the largest any in-scope run reported. |
-| **Discovery** | `startup classpath`, `class load`, or both. |
+| **Loaded classes** | `12 / 340` when the jar's class count is known, and `12` when it is not. The loaded figure is the largest any in-scope run reported. A dash for a Go module, since a Go run reports no loads. |
+| **Discovery** | `startup classpath`, `class load`, or both, or `build info` for a Go module. |
 | **Known since** | When Otherlode first learned of the dependency. A star means the date is capped to the runs in scope. |
-| **Last loaded** | When a batch last raised a loaded-class total for it, or "never". Otherlode writes it at most once an hour. |
-| **Sites** | The number of places in your code that reference the dependency, for the statuses **Unreached**, **No live reference**, **Failed to load** and **Failed to initialise**. A dash for any other status. |
+| **Last loaded** | When a batch last raised a loaded-class total for it, or "never". Otherlode writes it at most once an hour. A dash for a Go module. |
+| **Sites** | The number of places in your code that reference the dependency, for the statuses **Unreached**, **No live reference**, **Failed to load**, **Failed to initialise** and **Without evidence**. A dash for any other status. |
 
-**Unused** is the four statuses **Unloaded**, **Unreferenced**, **Unreached** and **No live reference** together. **Used** means some run that judged the dependency holds a live reference, from a method with hits or a loaded class. **Loaded** means no run that lists the dependency records references, so Otherlode says nothing more. It is also the status of a dependency that a stripped run loaded a class from, reports a reference to, or reaches through a method it hit or a class it loaded, since that run makes no claim and the dependency is not unloaded, unreferenced or unreached. **Failed to initialise** means a class that failed to initialise holds the only references, as [Findings](findings#dependencies-failed-to-initialise) describes. **Counts behind** means the status the dependency would take rests on counts that a run not yet settled has not delivered. **Without evidence** means it rests on zero counts that no settled run is [evidence](findings#without-evidence) for. Both claim nothing. **Stale** means the jar was listed from the startup classpath, no run in scope loaded a class from it, and the service has recorded a load before. It claims nothing about removal. **Resources only** means every in-scope listing counted no class in the jar, and no run loaded a class from it, as with a native library or web assets. It claims nothing. [Findings](findings) describes the other statuses, and the **Unused dependencies**, **Dependencies failed to load** and **Dependencies failed to initialise** items in the Findings group open this page with that status.
+**Unused** is the four statuses **Unloaded**, **Unreferenced**, **Unreached** and **No live reference** together. **Used** means some run that judged the dependency holds a live reference, from a method with hits or a loaded class. **Loaded** means no run that lists the dependency records references, so Otherlode says nothing more. It is also the status of a dependency that a stripped run loaded a class from, reports a reference to, or reaches through a method it hit that is neither generated nor an unread shape, or through a class it loaded, since that run makes no claim and the dependency is not unloaded, unreferenced or unreached. **Failed to initialise** means a class that failed to initialise holds the only references, as [Findings](findings#dependencies-failed-to-initialise) describes. **Counts behind** means the status the dependency would take rests on counts that a run not yet settled has not delivered. **Without evidence** means it rests on zero counts that no settled run is [evidence](findings#without-evidence) for, or on a never-hit method that is generated or in a shape the agent cannot read. Both claim nothing. **Stale** means the jar was listed from the startup classpath, no run in scope loaded a class from it, and the service has recorded a load before. It claims nothing about removal. **Resources only** means every in-scope listing counted no class in the jar, and no run loaded a class from it, as with a native library or web assets. It claims nothing. [Findings](findings) describes the other statuses, and the **Unused dependencies**, **Dependencies failed to load** and **Dependencies failed to initialise** items in the Findings group open this page with that status.
 
-Each row expands. Its detail gives **First loaded**, when Otherlode first saw a class load from the dependency, or "never", and lists the dependency's reference sites when it has any.
+Each row expands. Its detail gives **First loaded**, when Otherlode first saw a class load from the dependency, "never", or a dash for a Go module, and lists the dependency's reference sites when it has any.
 
-- **Site** names the class, and the method when the reference sits in one. A reference that sits in no single method reads "(class level)". A loaded class links to its class page.
+- **Site** names the class, and the method when the reference sits in one. A reference that sits in no single method reads "(class level)". A reference from a generated method, or one in a shape the agent cannot read, adds "(generated)". A loaded class links to its class page.
 - **Class** reads "Loaded", "Never loaded", "Counts behind", "Failed to initialise", or "Failed to load since 1 Jun 2026". "Counts behind" marks a class that no run loaded and that a run not yet settled could have loaded. A class that never loaded, or reads counts behind, has no probes, so its name is not a link. A class that failed to load links to the failed-to-load list, filtered to that class, and a class that failed to initialise links to the failed-to-initialise list, filtered the same way.
 
 ### Where a dependency comes from
@@ -221,6 +226,8 @@ The Unclassified page, titled **Unclassified classes**, lists classes a static s
 |---|---|
 | **Bucket** | `unreadable` when the scan found the class file and could not read or resolve it. `unprobed` when the class has nothing to probe, such as an interface with only abstract methods. |
 | **Reason** | The agent's own text for why the scan put the class in that bucket. |
+
+`otherlode-go` sends no scan, so the page lists no Go class or package.
 
 ## Removed
 
