@@ -39,6 +39,7 @@ export const docsSections: DocsSection[] = [
     source: { repo: 'otherlode-server', path: 'docs/site' },
     versioned: false,
   },
+  { id: 'cli', title: 'CLI', noun: 'CLI', source: { repo: 'otherlode-cli', path: 'docs/site' }, versioned: true },
 ];
 
 /** Loads every docs page and groups it by section and version. */

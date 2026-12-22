@@ -65,6 +65,7 @@ The docs are at `/docs`. Each section is a folder under `src/content/docs/`. Mos
 | Go agent | `go/<version>/` | `docs/site/` in `otherlode-go` |
 | Collector | `collector/<version>/` | `docs/site/` in `otherlode-collector` |
 | Findings and accounts | `server/` | `docs/site/` in `otherlode-server` |
+| CLI | `cli/<version>/` | `docs/site/` in `otherlode-cli` |
 
 - **`server/`** is replaced by the next sync, so an edit here is lost.
 - **A release folder**, such as `agent/v0.1.0/`, describes that release's code and is never replaced once it is on `master`. When it is wrong about the release, fix it here. If the source repo has the same mistake, fix it there too, or the next release copies it again.
@@ -102,7 +103,7 @@ The highest version of a section is the latest.
 
 | Repo | When it runs |
 |---|---|
-| `otherlode-agent`, `otherlode-collector` | After the GitHub release for a `v*.*.*` tag. An agent release can stop at a draft until its Central Portal deployment is published, so merge once the release is out. |
+| `otherlode-agent`, `otherlode-collector`, `otherlode-cli` | After the GitHub release for a `v*.*.*` tag. An agent release can stop at a draft until its Central Portal deployment is published, so merge once the release is out. |
 | `otherlode-go` | On GitLab, after the full suite passes on a `v*.*.*` tag. |
 | `otherlode-server` | After a deploy to production. |
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copies one source repo's docs/site/ folder into this repo's docs and opens
 # a pull request with the change, or updates the one already open. For agent,
-# collector and go the folder goes to src/content/docs/<section>/<version>/,
+# collector, go and cli the folder goes to src/content/docs/<section>/<version>/,
 # beside the earlier releases. Once a release's folder is on master it is
 # edited here like any other file, so this never replaces it: a re-run of
 # a release's job would undo the fixes. For server it replaces
@@ -13,12 +13,12 @@
 #
 #   scripts/sync-docs.sh <section> <source-dir> <label> [version]
 #
-#   section     agent, collector, go or server
+#   section     agent, collector, go, cli or server
 #   source-dir  the source repo's docs/site/ folder
 #   label       what shipped, such as "otherlode-agent v0.1.0", for the
 #               commit and the pull request
 #   version     the release, such as v0.1.0; needed for agent,
-#               collector and go, refused for server
+#               collector, go and cli, refused for server
 #
 # It needs GH_TOKEN with contents and pull request write access to this
 # repo, and a checkout whose origin can be pushed to.
@@ -35,7 +35,7 @@ label=$3
 version=${4:-}
 
 case "$section" in
-  agent | collector | go)
+  agent | collector | go | cli)
     if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
       echo "sync-docs: $section needs a version such as v1.2.3, not '$version'" >&2
       exit 2
@@ -52,7 +52,7 @@ case "$section" in
     branch="docs-sync/$section"
     ;;
   *)
-    echo "sync-docs: unknown section '$section'; expected agent, collector, go or server" >&2
+    echo "sync-docs: unknown section '$section'; expected agent, collector, go, cli or server" >&2
     exit 2
     ;;
 esac
