@@ -24,8 +24,6 @@ keep to the limits in the `copy-style` skill.
   complete: the code and its tests hold the full rules. A code comment
   may still name a value another component requires, as a hard
   constraint.
-- **No comment or doc comment cites an ADR.** It says what the code
-  does or must do.
 
 ## Claims
 
@@ -89,7 +87,7 @@ or a session id.
 ## Decisions
 
 Each line is a decision this repo follows. A new decision gets a line
-here; this repo keeps no ADRs.
+here.
 
 - Each repo writes its customer docs in `docs/site/`; a release or deploy opens a pull request that copies them to `/docs` here; the site's own layout and Pagefind, not Starlight; no inline scripts, with `'wasm-unsafe-eval'` added for Pagefind.
 - Agent and collector docs keep a folder per release, fixed here when wrong about that release and never replaced by a later sync; the latest reads without a version and every release with one; a release menu, a "changed in" line and a changes page with line diffs against the previous release; start and server docs have no versions.
