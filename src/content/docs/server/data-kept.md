@@ -111,7 +111,7 @@ For the tenant itself, Otherlode stores the name, the SSO and just-in-time provi
 
 ### The audit log
 
-An [audit log](audit-log) event holds the time, the actor, the action, the target and a few details. When a person's browser request caused it, it also holds the client's IP address, for a year. After that the **IP** column reads "No address was recorded". Otherlode keeps events for as long as the tenant exists. They hold a copy of the actor's name, so they still name a user you have deleted or a key you have revoked.
+An [audit log](audit-log) event holds the time, the actor, the action, the target and a few details. When a person's browser request caused it, it also holds the client's IP address, for a year. After that the **IP** column shows a dash. Otherlode keeps events for as long as the tenant exists. They hold a copy of the actor's name, so they still name a user you have deleted or a key you have revoked.
 
 ## What Otherlode stores about API keys
 

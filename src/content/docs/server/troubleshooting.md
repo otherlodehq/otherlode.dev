@@ -1,290 +1,414 @@
 ---
 title: Troubleshooting
-description: Find the cause of a refused forward, a missing service or finding, a count with a tilde, a sign-in error or an API error, organised by what you see.
+description: Look up a log line, a message, an empty page or an HTTP status from Otherlode, with its cause and its fix.
 order: 150
 ---
 
-Every entry starts from something you see: an agent or collector log line, an empty page, a message or an HTTP status. Each gives the text as Otherlode shows it, the cause, and the fix. Each fix links the page that owns the detail.
+Search this page for the text you see. Each entry gives the cause and then the fix.
 
-Otherlode has two hostnames. Agents and collectors send to `https://ingest.otherlode.dev`. People and scripts use `https://app.otherlode.dev`, which serves the web app and the read API. Each hostname answers only its own routes.
+| What's wrong | Go to |
+|---|---|
+| The collector or the agent logs an error | [The collector logs a refused payload](#the-collector-logs-a-refused-payload), [the agent logs a refused payload](#the-agent-logs-a-refused-payload) |
+| Your service isn't in the list | [A service does not appear in the list](#a-service-does-not-appear-in-the-list) |
+| A page is empty, or lacks something you expect | [A finding page is empty or lacks a row you expect](#a-finding-page-is-empty-or-lacks-a-row-you-expect) |
+| A page doesn't load | [A page does not load](#a-page-does-not-load) |
+| A count has a `~` after it | [A count shows a tilde](#a-count-shows-a-tilde) |
+| You can't sign in | [Sign-in fails](#sign-in-fails) |
+| The API answers an error | [The API answers an error](#the-api-answers-an-error) |
+
+If your text isn't here, it may come from another part: see the [agent's](/docs/agent/troubleshooting) and the [collector's](/docs/collector/troubleshooting) own pages. Or email [support@otherlode.dev](mailto:support@otherlode.dev).
 
 ## The collector logs a refused payload
 
-The collector forwards each payload while the agent waits and answers the agent from Otherlode's answer, so the agent keeps any payload Otherlode did not store and sends it again. The collector writes a JSON line to standard output for the failure, at most one a minute for each payload type and cause. A `4xx` from Otherlode logs at level `WARN`:
+Otherlode didn't store something the collector forwarded. The agent keeps it and sends it again at a later flush, so nothing is lost while the application keeps running and you fix the cause. The exception is a static baseline or class listing that gets a [400](#backend-returned-400).
+
+When Otherlode answers with a `4xx`, the line says `sink refused`:
 
 ```json
 {"time":"...","level":"WARN","msg":"sink refused delta batch","error":"sink answered Unauthorized: backend returned 401 Unauthorized for service \"demo\" instance \"i1\"","status":401,"unlogged_sink_refusals":0,"backend_error":"unauthorized"}
 ```
 
-Any other failure logs at level `ERROR` with a `reason`, such as `server_error` or `timeout`. The `error` field ends with the status Otherlode sent and names the service and instance. When Otherlode's body is JSON with an `error` string, the `WARN` line adds that string as `backend_error`, cut to 64 bytes. A plain-text body adds nothing, so for those the bodies below are what you see when you call ingest with `curl`. [Send data to Otherlode](connect) covers the setup, and the collector's [troubleshooting](/docs/collector/troubleshooting#otherlode-did-not-store-a-payload) lists every `reason`.
+For any other failure it says `sink rejected`:
 
-### backend returned 401
+```json
+{"time":"...","level":"ERROR","msg":"sink rejected delta batch","error":"backend returned 503 Service Unavailable for service \"demo\" instance \"i1\"","reason":"server_error","unlogged_sink_failures":0}
+```
 
-Otherlode answers `{"error":"unauthorized"}`. The forward token is missing, or no live API key matches it. The cause is one of these:
+The text in `error` holds the status, and the service and instance that sent the payload. Find the status below. If `error` has no `backend returned`, Otherlode never answered: look up the `reason`, such as `timeout`, in the [collector's own list](/docs/collector/troubleshooting#sink-rejected).
 
-- The collector has no forward token, or it holds a value that is not an API key. Keys start with `otl_`.
-- The key was revoked. Revoked keys show as **Revoked** on the **API keys** page.
-- The key expired. Expired keys show as **Expired** on the **API keys** page. An expiry is set when the key is created and cannot be changed, so create a new key.
-
-Create an ingest key on the **API keys** page, then set it as the collector's forward token, `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN` or the file `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE` names. The collector reads that file again every 30 seconds. It reads the variable only at start, so restart the collector after you change it. See [Manage API keys](api-keys).
-
-### backend returned 403
-
-Otherlode answers 403 with one of three bodies, and the collector's line names which one in its `backend_error` field: `this route needs an ingest key`, `redaction_required` or `redaction_secret_mismatch`. If your tenant does not [require redacted payloads](require-redaction), only the first applies. If it does, the **Refused payloads** table on the **Redaction** page in the admin area counts the other two by reason.
-
-Otherlode answers `{"error":"this route needs an ingest key"}` when the key is valid but has the `read` scope, and ingest takes only an `ingest` key. A `read` key cannot send reports, and an `ingest` key cannot read anything back. Replace the forward token with an `ingest` key. See [Manage API keys](api-keys).
-
-#### redaction_required
-
-Otherlode answers `{"error":"redaction_required"}`. Your tenant requires redacted payloads, and the payload carried no fingerprint in its `Otherlode-Redaction` header, or carried one that is not 16 lowercase hex characters. The sender is one of these:
-
-- A collector with redaction off. Turn redaction on with your tenant's secret. See [Blank out string literals](/docs/collector/redaction).
-- An agent that sends straight to `ingest.otherlode.dev`, such as a test JVM. It sends the payload again at each flush and logs a `WARNING` each time. Point it at a collector with redaction on.
-- A proxy between the collector and Otherlode that drops the header. Let it pass `Otherlode-Redaction` through.
-
-The `service` and `instance` fields of the collector's log line name the agent whose payload was refused.
-
-#### redaction_secret_mismatch
-
-Otherlode answers `{"error":"redaction_secret_mismatch"}`. The payload came through a collector with redaction on, but its secret differs from the one whose fingerprint your tenant requires. Compare the `secret_fingerprint` the collector logs at startup with the fingerprint on the **Redaction** page. Then give the collector the same secret as your other collectors, or, if you changed the secret on purpose, change the fingerprint. See [Change the fingerprint](require-redaction#change-the-fingerprint).
-
-Ingest stores nothing from a refused payload. The agent keeps it and sends it again at each flush, so it arrives once the fingerprints match.
-
-### backend returned 404
-
-Otherlode answers `404 page not found`. The collector's forward URL does not reach the ingest routes. The cause is one of these:
-
-- The forward URL names `app.otherlode.dev`. The app hostname does not serve ingest.
-- The forward URL has a path after the hostname. The collector adds `/v1/otherlode/deltas`, `/v1/otherlode/manifest`, `/v1/otherlode/static-baseline` and `/v1/otherlode/class-listing` to the URL it holds.
-- A proxy between the collector and Otherlode drops those paths.
-
-Set the forward URL to `https://ingest.otherlode.dev` and nothing more, in `OTHERLODE_COLLECTOR_FORWARD_URL`. For an agent that sends straight to ingest, the same applies to its `exportUrl`.
+`backend_error` holds Otherlode's reason for a `401` or `403`. For other statuses the line doesn't say more than the status. The collector logs at most one line a minute for each payload type and cause, so one line can stand for many payloads.
 
 ### backend returned 400
 
-Otherlode rejected the content. A collector runs the same checks before it forwards a payload, so it gets this only when it runs older checks than Otherlode, or when something changed the payload between them. `failed to read body` also comes when the body takes more than 15 seconds to arrive. The body is one of these:
+Otherlode couldn't accept the content. A collector checks for the same faults before it forwards a payload, so either it is older than Otherlode's checks, or something between them changed the payload.
 
-- `invalid delta batch: <reason>`, `invalid manifest: <reason>`, `invalid static baseline: <reason>` or `invalid class listing: <reason>`. The reason is one of `missing resource`, `resource.service_name is empty`, `resource.service_instance_id is empty`, `resource.run_id is empty`, `resource.<field> holds a NUL byte`, `<list>[N].<field> is out of range`, `classes_failed_to_initialize[N].reason is not set`, or `resource.service_name is "..", which no URL path can name`. A namespace of `.` or `..` is refused the same way, as `resource.service_namespace is "..", which no URL path can name`. A value over 1024 bytes in `service_name`, `service_version`, `service_instance_id`, `environment`, `run_id`, `service_namespace` or `agent_version` is refused with the field and its length, as in `resource.run_id is 5000 bytes, over the 1024-byte limit`. A static baseline can also fail with `scanned_at is not set`, `chunk_count must be at least 1`, `chunk_index is negative` or `chunk_index is out of range for chunk_count`. A class listing can fail with `listed_at is not set` or the same three chunk reasons. A manifest can fail with `dependencies[N].identities is empty`, where `N` is the position of a dependency that lists no identity.
-- `malformed delta batch`, `malformed manifest`, `malformed static baseline` or `malformed class listing`. The body is not valid protobuf.
-- `failed to read body`.
+1. Upgrade the collector.
+2. If it goes on, look for a proxy that rewrites or compresses request bodies.
+3. If the line says `static baseline` or `class listing`, restart the application afterwards. The agent [doesn't send either again](/docs/agent/data-sent#after-a-failed-send) in the same process once it got a `400`.
 
-Upgrade the collector, or remove what changes the payload between the collector and Otherlode. Find the sender with the `service` and `instance` fields of the log line. See [the agent's configuration](/docs/agent/configuration) for service names.
+The answer's body names the fault. The collector doesn't log it, so you see it only when you send a request yourself, as a `POST` with `Content-Type: application/x-protobuf` and your key in `Authorization: Bearer <key>`.
+
+| Body | What is wrong |
+|---|---|
+| `malformed delta batch`, `malformed manifest`, `malformed static baseline` or `malformed class listing` | The body isn't valid protobuf. |
+| `failed to read body` | The body didn't all arrive, or took more than 15 seconds. |
+| `invalid delta batch: missing resource` | The payload doesn't say which service it is from. |
+| `invalid delta batch: resource.service_name is empty`, `resource.service_instance_id is empty` or `resource.run_id is empty` | A name that every payload needs is empty. |
+| `invalid delta batch: resource.service_name is "..", which no URL path can name`, or the same for `resource.service_namespace` | Neither can be `.` or `..`. |
+| `invalid delta batch: resource.run_id is 5000 bytes, over the 1024-byte limit` | The limit covers `service_name`, `service_version`, `service_instance_id`, `environment`, `run_id`, `service_namespace` and `agent_version`. |
+| `invalid delta batch: resource.environment holds a NUL byte` | The same fields can't hold a NUL byte. |
+| `invalid delta batch: deltas[3].first_seen_at is out of range` | A time is before 1970 or after the year 9999. Check the clock on the application's host. Other lists and times read the same way. |
+| `invalid manifest: classes_failed_to_initialize[0].reason is not set` | A failed class gives no reason. |
+| `invalid manifest: dependencies[0].identities is empty` | A dependency has no identity. |
+| `invalid static baseline: scanned_at is not set` | For a class listing, `listed_at is not set`. |
+| `invalid static baseline: chunk_index is out of range for chunk_count` | Also `chunk_count must be at least 1` and `chunk_index is negative`, and the same for a class listing. |
+
+A body that starts with `invalid` names the kind of payload next: `delta batch`, `manifest`, `static baseline` or `class listing`. The faults in `resource` can come with any of them.
+
+**`backend returned 415`** means the wrong headers. The body is `unsupported content type` when `Content-Type` isn't `application/x-protobuf`, or `unsupported content encoding` when the request is compressed. The collector sends neither, so look for a proxy that compresses or rewrites requests.
+
+### backend returned 401
+
+The body is `{"error":"unauthorized"}`. Otherlode doesn't accept the collector's forward key:
+
+- It is missing, or it isn't an Otherlode key. Those start with `otl_`.
+- It was revoked or has expired. The **API keys** page marks such a key **Revoked** or **Expired**. You can't extend a key.
+
+[Create an ingest key](api-keys#create-a-key) and give it to the collector:
+
+- in the file that `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE` names, which the collector reads again every 30 seconds, or
+- in `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN`. Restart the collector afterwards.
+
+### backend returned 403
+
+The key works, but Otherlode refuses the payload. `backend_error` says why.
+
+#### this route needs an ingest key
+
+The collector has a `read` key. Give it an `ingest` key instead, as for a [401](#backend-returned-401).
+
+#### redaction_required
+
+Your tenant [requires redacted payloads](require-redaction), and this one came without a valid `Otherlode-Redaction` header. The line's `error` names the service and instance it is from. The cause is one of these:
+
+- **The collector has redaction off.** [Turn it on](/docs/collector/redaction) with your tenant's secret.
+- **An agent sends straight to Otherlode**, such as one in a test JVM. Point it at a collector that has redaction on. An agent on its own is always refused.
+- **A proxy drops the header, or adds a second one.** Let `Otherlode-Redaction` through unchanged.
+
+#### redaction_secret_mismatch
+
+The collector has redaction on, with a different secret from the one your tenant requires. Compare the `secret_fingerprint` the collector logs when it starts with the fingerprint on the **Redaction** page.
+
+If the collector has the wrong secret, give it the one your other collectors use. If you changed the secret on purpose, [change the fingerprint](require-redaction#change-the-fingerprint).
+
+### backend returned 404
+
+The body is `404 page not found`. The request didn't reach ingest. Set the forward URL to exactly this:
+
+```text
+OTHERLODE_COLLECTOR_FORWARD_URL=https://ingest.otherlode.dev
+```
+
+- `app.otherlode.dev` doesn't take payloads.
+- Don't add a path. The collector adds `/v1/otherlode/deltas`, `/v1/otherlode/manifest`, `/v1/otherlode/static-baseline` and `/v1/otherlode/class-listing` itself.
+- A proxy in between has to pass those four paths on.
+
+**`backend returned 405`** means that the request reached ingest and wasn't a `POST`. Something changed it on the way.
 
 ### backend returned 413
 
-Otherlode accepts a request body of at most 16 MiB. It also refuses a payload with more entries than the limit for its kind, whatever its size. The collector logs only the status, not which of the two it was. [Read what ingest answers](connect#read-what-ingest-answers) lists the limits. A proxy or gateway that you run between the collector and `ingest.otherlode.dev` can also answer 413 with a smaller limit of its own. Raise that limit. If no proxy sits in between, the payload itself is over the limit. See [What the agent sends](/docs/agent/data-sent).
+The payload is too large. The collector logs only the status, and there are two limits:
 
-For `payload has too many elements`, the agent splits its payloads far below the limits, except that it never splits a class. So a refusal means one class with more entries than the limit, or a sender that isn't an agent. Email [support@otherlode.dev](mailto:support@otherlode.dev) with the time of the collector's warning. An operator can find the refusal, which Otherlode counts and logs with your tenant. A class that large cannot be sent.
+| Body | Limit |
+|---|---|
+| `request body too large` | 16 MiB |
+| `payload has too many elements` | A number of entries for [each kind of payload](connect#read-what-ingest-answers) |
 
-While the collector refuses a run's delta batches, the agent keeps the hits and offers them again. The run's instance shows **Counts behind since** and a date on the **Instances** page, and the evidence list adds a **Counts behind** fact, until the collector accepts the counts. An instance that never delivered a delta batch shows **No counts received yet**.
+A proxy of yours can answer 413 too, with a lower limit. Check that first and raise it: the agent's payloads are [under 8 MiB](/docs/agent/data-sent#chunk-caps), so it needs no more than that.
+
+Without a proxy, the likely cause is a single class with more entries than the limit. The agent splits its payloads far below the limits, but never splits a class. Email [support@otherlode.dev](mailto:support@otherlode.dev) with the time of the collector's line, and we can look up which limit it hit. A class that large can't be sent, so [leave it out](/docs/agent/troubleshooting#a-class-is-too-large-to-send) with `excludePackages`.
+
+Until its counts get through, the instance shows **Counts behind since**, or **No counts received yet** if none ever did, and Otherlode [doesn't call code it knows unused](scope#runs-that-are-not-settled).
 
 ### backend returned 429
 
-Otherlode answers `rate limit exceeded` with a `Retry-After` header in whole seconds. Each tenant has one request limit on ingest, shared by all its ingest keys, so a second key adds nothing. A collector that forwards a whole fleet can hit it in a burst.
+The body is `rate limit exceeded`. Your tenant sent more requests than its [ingest limit](connect#the-ingest-limit) allows. All your keys share that limit, so another key doesn't help.
 
-The collector answers the agent `429` with the same `Retry-After`, and the agent sends the payload again on its next flush, so a 429 that clears loses nothing. An operator sets each tenant's limit. If a single collector reaches it routinely, email [support@otherlode.dev](mailto:support@otherlode.dev) to ask for a higher one.
+If it clears up by itself, do nothing: a short burst loses nothing. If it keeps happening, email [support@otherlode.dev](mailto:support@otherlode.dev) to ask for a higher limit.
 
 ### backend returned 502, 503 or 504
 
-The collector answers the agent `503` for all three, and the agent sends the payload again on its next flush. Otherlode uses 503 for four cases:
+Otherlode, or a proxy in between, was unavailable or busy. This normally clears by itself, and the agent sends the payload again. If it goes on for more than a few minutes, check your proxy, then email [support@otherlode.dev](mailto:support@otherlode.dev).
 
-- `{"error":"unavailable"}`, with `Retry-After: 5`. Otherlode could not check the key, or could not read whether your tenant requires redacted payloads. This clears on its own.
-- The text `unavailable`, with `Retry-After: 5`. The request ended while it waited for Otherlode's first read of your tenant's request limit, as when the sender gave up on it. A failed read of the limit gives no 503. Otherlode applies its default limit and reads your tenant's limit again 5 seconds later.
-- An empty body with `Retry-After: 5`. Otherlode could not store a valid payload.
-- An empty body with `Retry-After: 1`. Otherlode was busy with other payloads.
+A 502 or 504 can come from a proxy you run. Treat a `backend returned 500` the same way. Otherlode answers 503 in these cases:
 
-A proxy you run can also produce 502 and 504. A plain 500 gets the same `503` to the agent.
+| Body | `Retry-After` | What happened |
+|---|---|---|
+| `{"error":"unavailable"}` | 5 | Otherlode couldn't check the key, or whether your tenant requires redaction. Your key may be fine. |
+| `unavailable` | 5 | The sender gave up while Otherlode was looking up your tenant's request limit. |
+| none | 5 | Otherlode couldn't store the payload. |
+| none | 1 | Otherlode was busy with other payloads. |
 
-### A request you send with curl
+### backend returned 200
 
-Use a `POST` with `Content-Type: application/x-protobuf`, no `Content-Encoding` other than `identity`, and a key in `Authorization: Bearer <key>`. Two more answers come from a hand-made request:
-
-- `415` with `unsupported content type` or `unsupported content encoding`. The collector never causes this. A proxy that compresses the body, or a different sender, does.
-- `405 Method Not Allowed`. The ingest routes take only `POST`.
+`backend returned 200 OK, not 202` means that something other than Otherlode answered, such as a proxy with a default page. Only a `202` means that a payload was stored. Check `OTHERLODE_COLLECTOR_FORWARD_URL`, as for a [404](#backend-returned-404).
 
 ## The agent logs a refused payload
 
-An agent that sends straight to ingest gets Otherlode's answer itself. For a payload Otherlode did not store, it logs a `WARNING` that names the payload, followed by the status on the next line:
+An agent that sends straight to Otherlode, with no collector, logs a `WARNING` with the status on the line after it:
 
 ```text
 WARNING: otherlode: delta export failed, will retry next flush
 dev.otherlode.shaded.export.ExportFailedException: otherlode: unexpected status 401 from https://ingest.otherlode.dev/v1/otherlode/deltas
 ```
 
-The agent keeps the payload and sends it again at its next flush. Each status means what the entries above say for `backend returned <status>`: [401](#backend-returned-401), [403](#backend-returned-403), [404](#backend-returned-404), [413](#backend-returned-413), [429](#backend-returned-429) and [503](#backend-returned-502-503-or-504). Where an entry says to fix the collector's forward URL or token, fix the agent's `exportUrl` or `OTHERLODE_AUTH_TOKEN` instead. A `2xx` status other than `202` reads `answered 200, not 202, so the payload counts as not stored`: the URL reaches something that is not ingest, such as a proxy. The agent's [troubleshooting](/docs/agent/troubleshooting) covers its other log lines.
+Look the status up among the entries above, such as [401](#backend-returned-401), [403](#backend-returned-403), [404](#backend-returned-404), [413](#backend-returned-413), [429](#backend-returned-429) and [503](#backend-returned-502-503-or-504). Where one says to fix the collector's forward URL or key, fix the agent's `exportUrl` or `OTHERLODE_AUTH_TOKEN` and restart the application.
+
+`answered 200, not 202, so the payload counts as not stored` means that `exportUrl` reaches something other than Otherlode, such as a proxy.
+
+The agent's page has [the rest of its log lines](/docs/agent/troubleshooting).
 
 ## A service does not appear in the list
 
-The **Services** page lists a service once a production run has reached Otherlode. It shows `No service has reported yet.` when the tenant has none, and `No service matches the filter.` when the filter matches none. Work through these causes in order.
-
-### The collector's payloads are refused
-
-If the collector log holds `sink refused` or `sink rejected` lines for this service, fix those first. See [the entries above](#the-collector-logs-a-refused-payload). If the agent sends straight to ingest, look for its `WARNING` lines instead. See [The agent logs a refused payload](#the-agent-logs-a-refused-payload).
-
-### Only test runs have arrived
-
-A test run never lists a service, adds to no count and never enters a finding. An agent with `testRun` on, such as the one the testkit starts, marks every payload as a test run. The evidence list of a service that has production runs shows the test runs it holds as the **Test runs** fact. Run the service without `testRun`. See [Name the tests that call your code](/docs/agent/test-runs).
-
-### The key belongs to another tenant
-
-A key names one tenant, and the services it delivers show only in that tenant. If you sign in to a different tenant, the service is missing there. The tenant menu in the top bar names the tenant you're signed in to. On the **API keys** page of the tenant that should hold the service, find the key's **Prefix**, which reads like `otl_ab12cd34…`, and compare it with the start of the key your agent or collector sends. If it is not there, the key is from another tenant. See [Manage API keys](api-keys) and [Sign-in and sessions](sign-in).
-
-### The service is listed under another name
-
-A service with no name set reports as `unknown_service:java`. The **Services** page marks it with a **Name not set** badge. Other services with no name in the same namespace merge into it. Set `OTHERLODE_SERVICE_NAME` or `OTEL_SERVICE_NAME` on the service. A service with no namespace sits under **not named** when other services have a namespace. See [Service identity](/docs/agent/configuration#service-identity).
-
-### The service is not tracked
-
-Your plan tracks a fixed number of services, and a service past that number is not tracked. Its runs are still stored. The **Services** list shows **Not tracked** after its name, and it opens no page. The service switcher and the `services` array of `GET /services` leave it out. The read API lists it in `not_tracked_services`, and each of its per-service routes answers `404` with `{"error":"service not tracked"}`.
-
-An agent that sends straight to Otherlode logs `otherlode: Otherlode stores this service's payloads but does not track the service, because the tenant's plan tracks no more services` at most once an hour. See [the agent's entry](/docs/agent/troubleshooting#otherlode-stores-a-payload-but-does-not-track-it). A collector logs a `WARN` line for each of its payloads, at most once an hour for each service, and counts them in `otherlode_collector_forward_notices_total` with the label `notice="service-over-cap"`:
-
-```text
-{"time":"2026-10-29T08:28:22.418Z","level":"WARN","msg":"backend stores the service's payloads but does not track the service, because the tenant's plan tracks no more services","notice":"service-over-cap","namespace":"","service":"checkout"}
-```
-
-The collector's [troubleshooting page](/docs/collector/troubleshooting#otherlode-stores-a-payload-but-does-not-track-it) describes the line. A change to a collector setting does not clear it. The service takes a slot when one is free, which happens when your plan changes, an operator raises your cap, or a tracked service has sent no production run for 30 days and this service needs its slot. A service name built from a pod name creates a new service on every restart, so give the service a fixed name. See [Scope and environments](scope#your-plan-tracks-a-fixed-number-of-services).
+"No service has reported yet." means that your tenant has no service at all. "No service matches the filter." means that the **Filter** box hides them. Otherwise go through these in order.
 
 ### The first report has not arrived
 
-The agent sends its first batch at a random point within the first `flushIntervalSeconds`, 60 seconds by default. See [Troubleshooting the agent](/docs/agent/troubleshooting#nothing-reaches-otherlode-or-the-collector).
+An agent sends its first report within 60 seconds of starting, or within its `flushIntervalSeconds` if you changed that. If it takes longer, see [Nothing reaches Otherlode or the collector](/docs/agent/troubleshooting#nothing-reaches-otherlode-or-the-collector).
+
+### The payloads are refused
+
+Look for `sink refused` or `sink rejected` in the collector's log, or for `export failed` in the agent's if you run no collector. The [entries above](#the-collector-logs-a-refused-payload) say how to fix each.
+
+### Only test runs have arrived
+
+A service appears once a production run has reported. An agent started by the testkit, or with `testRun` on, reports [test runs](/docs/agent/test-runs), which never list a service and add to no finding. Run the service without `testRun`.
+
+### The key belongs to another tenant
+
+A service shows up only in the tenant whose key sent it. The tenant menu in the top bar names the tenant you're in. On its **API keys** page, look for a **Prefix** that matches the start of the key you gave the agent or the collector, such as `otl_ab12cd34`. If it isn't there, the key is another tenant's. Create one here, or [sign in to the other tenant](sign-in#the-tenant-picker).
+
+### The service is listed under another name
+
+A **Name not set** badge, or a name such as `unknown_service:java`, means that nobody named the service. Every unnamed service in a namespace shows as that one row, so yours may be merged with others. Set `OTHERLODE_SERVICE_NAME` or `OTEL_SERVICE_NAME` and restart it. See [Service identity](/docs/agent/configuration#service-identity).
+
+A service without a namespace is under "not named" when your other services have one.
+
+### The service is not tracked
+
+"Not tracked" after the name means that you have more services than [your plan tracks](scope#your-plan-tracks-a-fixed-number-of-services). Otherlode stores what the service sends but shows no findings for it. The API answers `404` with `{"error":"service not tracked"}`.
+
+- **If you see services you don't recognise**, their names probably change at each start, for example because they contain a pod name. Give the service a fixed name.
+- **Otherwise** email [support@otherlode.dev](mailto:support@otherlode.dev) to raise the limit or have a service deleted. A service that stops reporting gives up its place after 30 days, if another one is waiting.
+
+You may have come here from one of these lines. The agent and the collector each log theirs at most once an hour for a service, and no setting of theirs changes it:
+
+```text
+otherlode: Otherlode stores this service's payloads but does not track the service, because the tenant's plan tracks no more services
+```
+
+```json
+{"time":"2026-10-29T08:28:22.418Z","level":"WARN","msg":"backend stores the service's payloads but does not track the service, because the tenant's plan tracks no more services","notice":"service-over-cap","namespace":"","service":"checkout"}
+```
+
+The same lines about an environment, with the notice `environment-not-tracked`, mean that the service reports from [more than 10 environments](scope#a-service-watches-at-most-10-environments).
 
 ## A finding page is empty or lacks a row you expect
 
-Some pages say `No instances in this scope.`, `No class failed to load in this scope.` and `No class failed to initialise in this scope.` A finding is a lead made over the runs in scope, and only for code Otherlode can judge. A row is missing for one of the reasons below. [Findings](findings) says what each finding needs, and [Scope and environments](scope) says what narrows the runs.
-
-### The overview shows no graph
-
-With no run in scope, the graph area reads `No run in scope.` No run matches the scope you picked, and the **Instances** fact in the evidence list reads `0`. It reads `Nothing judged.` when every run that matches the scope is a stripped run, described [below](#an-instance-is-kept-out-of-every-finding). The **Instances** fact then reads like `2, all kept out of every finding`. It reads `No endpoints or entry methods to draw` when runs are in scope but none knows an entry method, or an endpoint that is not an [outside route](findings#outside-routes), which includes a service whose code holds nothing Otherlode judges, such as only inline or generated methods. When a run reported a framework marker, Otherlode's label for it follows, such as `A grpc-java server started`. Each endpoint module the Endpoints page lists as switched off follows, with its kind, such as `chi-5: The build did not weave the module`. See [Endpoints](inventory#endpoints), [Framework markers](inventory#framework-markers), [How findings are judged](how-it-works) and [the code path graph](unreached-clusters#the-code-path-graph).
-
-### The call graph is too large to resolve
-
-Otherlode stops resolving a scope's call graph when it takes more work than one graph may use. A service with many calls through an interface that has hundreds of implementations can pass that limit. The scope keeps every part that does not read the graph: the report's other counts, and the never-hit code, classes and dependencies. The **Unreached clusters** page and the code path graph on the overview and on each class page say `The call graph is too large to resolve.` instead of rows. The panel shows no count for **Unreached clusters**. In the Read API, the report's `unreached_clusters` block has the `state` `graph_too_large` and a `null` for each count, and `/unreached-clusters` answers `422`. `/call-edges`, `/class-call-edges` and `/method-call-edges` answer `422` when the graph of the scope's runs is too large. They answer normally when only the clusters are too large: the clusters also resolve the calls your tests make, and those can pass the limit when the graph of the runs does not. `/graph-roots` and `/graph-closure` answer `422` when either is too large. See [A graph too large](unreached-clusters#a-graph-too-large). Email [support@otherlode.dev](mailto:support@otherlode.dev) with the service's namespace, name and environment.
+A finding covers only the runs in [scope](scope), and only code that those runs can prove something about. Check the scope first.
 
 ### The page is empty after you change the scope
 
-Every finding covers only the runs in scope: the environment you pick, an optional version, and an optional `active_within_days`. The **Environment** picker lists the environments the service reported. A link with an environment the service never reported shows it as `<name> (unknown)` and matches no run. Pick **All environments**, or the right one. The environment `none` reads **not named**. See [Scope and environments](scope).
+The runs you picked may not exist. If the **Environment** picker shows `(unknown)` after a name, such as `staging (unknown)`, the service never reported from it, or it was deleted. `(not tracked)` means that it is past the [limit of 10](scope#a-service-watches-at-most-10-environments). Pick another environment, or **All environments**, and clear any version or seen-within filter.
 
-### Never loaded is empty
+You may also see "No instances in this scope.", "No class failed to load in this scope." or "No class failed to initialise in this scope." The last two are good news as long as the scope has instances.
 
-**Never loaded** needs a complete static scan. A class is listed only when some in-scope run's latest complete scan declares it and no in-scope run loaded it. The top bar reads `3 instances, 2 with a complete baseline` when one instance has none, or when its only baseline came from a run that stopped before it delivered any counts, and the **Instances** fact in the evidence list reads `3, 2 with a complete baseline`. Turn on `staticBaselineEnabled` in the agent and wait for a scan to finish. A run that has not delivered its counts yet holds the list back too: the classes its scan declares are left out, and so is every class while that run has no complete scan. The **Instances** page marks the run. The list fills at the run's first flush, or when the run ends or passes its live deadline. A class the scan cannot see, such as one from a WAR deployed after startup, is never listed. See [Never loaded](/docs/agent/classes#never-loaded).
-
-`otherlode-go` sends no scan. When the runs in scope that Otherlode judges are all Go runs and none holds a complete scan, the panel has no **Never loaded** item, and neither the top bar nor the **Instances** fact names a baseline, such as `3`.
-
-### A class is under Failed to load and not under Never loaded
-
-A class that a run named as failed to load is left out of **Never loaded** and of every class finding. It is a deployment problem and never evidence of unused code. The overview states `N classes failed to load`. The **Failed to load** item shows only while its count is above zero. See [Failed to load](/docs/agent/classes#failed-to-load).
-
-### A class is under Failed to initialise and not under Never initialised
-
-A class that some run in scope named as failed to initialise, or whose supertype it names, is left out of **Never initialised**, **Never instantiated**, **Never hit** and the clusters when no run in scope initialised it. The JVM defined the class and it can never run, so it is a deployment problem and never evidence of unused code. Its hits still stand. The overview states `N classes failed to initialise`, and the **Failed to initialise** item shows only while its count is above zero. The **Reasons** column says whether its static initialiser threw or the verifier rejected it, and **Carried from** names the supertype a subclass fails with. See [Failed to initialise](/docs/agent/classes#failed-to-initialise).
-
-### A method or endpoint reads without evidence
-
-A method or condition with no hits that is not under **Never hit**, and an endpoint that reads **Without evidence** instead of **Never called**, have no run that is evidence for the zero count. The overview states `N methods, conditions and endpoints without evidence`, and `N instances with the verifier unwatched` or `N instances with an unplaced verification failure` for the runs behind them. An unwatched run is one whose agent could not install its hook on the JVM's `VerifyError`. The agent logs one `WARNING` for it. A run with an unplaced verification failure reported a `VerifyError` message that the agent could not read, or had no room to keep. Neither kind of run makes a zero-count claim. The claim returns when a run that is evidence reports the same code, for example after the instance restarts.
-
-A third cause is a skipped class, which the overview counts by instance as `N instances skipped a class` while a run in scope skipped it, and by class as `N skipped classes` for every skipped class with code in scope, which on a read that names no version and no seen-within window also counts a class whose skipping run has expired. The agent skipped the class because it could not instrument it, or because the class's manifest entries are too large to send, and a skipped class sends no hits. The hits it did not send could be the ones that ran, so Otherlode makes no zero-count claim about the class in any run. A Go run can skip a whole package, and that skip covers every Go type and source file of that package. On a read that names no version and no seen-within window, the claim stays withheld after the run that skipped the class expires, until an operator deletes the environment. A read that names a version or a seen-within window weighs only the skips of the runs it selects. The agent logs one `WARNING` for each skipped class, such as `instrumentation failed for <class>, class will run uninstrumented`. Read the reason in the log, and fix what blocks the class: a supertype its loader cannot serve, or a class too large for the collector's limits. A restart that skips nothing does not clear the record. Ask an operator to delete the environment when you have fixed the cause and want its claims back. An endpoint is not withheld for a skipped class. See [Without evidence](findings#without-evidence) and, for the agent's side, [Skipped classes](/docs/agent/classes#skipped-classes) and [Rejected by the verifier](/docs/agent/classes#rejected-by-the-verifier).
-
-### A method or condition is not under Never hit
-
-**Never hit** leaves out code Otherlode does not judge. Each kind is kept and shown elsewhere, and never counted in a finding:
-
-- An inline or generated method, such as a data class's `copy`.
-- A method or condition the agent reports as an unread shape, which the overview counts.
-- A condition path that is routine. The page then says `1 condition not listed, since its untaken path is routine` or `3 conditions not listed, since their untaken paths are routine`, with a **Show** link.
-- A condition inside code that another row of the finding already covers. Deleting the covering code deletes the condition, so Otherlode lists the covering row only.
-
-See [Findings](findings).
-
-### Rows vanish after you set Known for at least or Stale after
-
-Never hit and Stale each have a day filter: **Known for at least (days)** and **Stale after (days)**. A condition path with no service-wide dates takes its dates from the in-scope runs, so a day filter cannot prove its age. The page leaves it out and says `1 condition path was left out because its dates are not known for the whole service.` or `4 condition paths were left out because their dates are not known for the whole service.` The API counts them in `capped_hidden`. Clear the filter to see them. A keyless outcome of an environment that has lost a production run stays out of the list with or without the filter, since Otherlode makes no claim about it. The API counts it in `capped_hidden` too. See [Dates](dates).
-
-### An instance is kept out of every finding
-
-An instance whose latest run came through a collector older than its agent shows a **Collector older than agent** badge on the **Instances** page. The evidence list adds a **Stripped runs** fact: `1 run, kept out of every finding`. The old collector dropped fields it did not know, so Otherlode makes no claim from that run. Code the run hit stays off the lists that say it never ran: a method or branch outcome it hit is not never hit, a class it loaded is not never loaded, and an endpoint it saw called is not never called. Such a method or endpoint is not listed as stale either. A dependency the run loaded a class from is not unloaded. A dependency the run reports a reference to is not unreferenced. A dependency whose referencing method the run hit, or whose referencing class it loaded, is not unreached and has no dead reference, whether the judged runs know the reference or only the run reports it. Such a dependency reads as loaded. An optional parameter is not never supplied when the run hit its method, and not always supplied when the run hit an omission of it. A class whose `<clinit>`, constructor or instance method it hit loses its never-initialised or never-instantiated finding, and its other methods with no hits, apart from its constructors, then show as never-hit rows. Branch sites and lambda bodies that were grouped under such a method show as rows of their own. A method it hit leaves its unreached cluster, and the code that method calls gets no root from it. This lasts only while the run is in scope, so a claim it held back can return when the run expires. The badge looks at the latest run only. The evidence list's **Instances** fact counts an instance as kept out of every finding only when every run of it that matches the scope is a stripped run, as in `3, 2 judged with a complete baseline, 1 kept out of every finding`. An instance with a badge can still count as judged through an earlier run. Upgrade the collector to the agent's version, as the [collector's troubleshooting](/docs/collector/troubleshooting) describes. Runs that start after the upgrade count. A service that only such runs reached is still listed.
-
-### A run carried fields Otherlode does not know
-
-An instance whose latest run carried fields Otherlode does not know shows an **Otherlode older than agent** badge on the **Instances** page, and the evidence list's **Stripped runs** fact counts the run. The agent is newer than Otherlode, so Otherlode could not read every field the run sent. It judges the run as it judges a run from an older collector: the run makes no claim, and code it hit stays off the lists that say it never ran, as [An instance is kept out of every finding](#an-instance-is-kept-out-of-every-finding) describes. Nothing on your side needs to change. Runs that start after Otherlode reads the new fields count. If new runs keep the badge, email [support@otherlode.dev](mailto:support@otherlode.dev).
-
-### A never-called endpoint is missing
-
-An endpoint whose framework module switched itself off reads **Module disabled** in **Endpoints**. Its counts stopped, so it is listed and never named never called or stale. One run that switched the module off is enough, whether or not that run knows the endpoint, since another run's zero says nothing about the calls the disabled run served uncounted. When the build did not weave a Go module, the endpoints of its framework read **Module disabled**. `echo-4` and `echo-5` count as one framework, and so do `chi-5` and `chi-1`. A call any run counted still stands: an endpoint called within **Stale after (days)** reads **Live**. See [Endpoints](/docs/agent/endpoints). The **Endpoints** page lists each module an in-scope run switched off with the kind of failure and the agent's reason from the newest such run. On a full read it also lists a module whose disabling run has expired, with the kind and reason it last reported.
-
-### The dependency lists look short
-
-The **Dependencies** page says `The dependency listing has not fully arrived from 2 instances.` The listing arrives after startup, so a new instance has none for a while. Two more notes can follow: `No in-scope run records references.` and `Some run that judged a dependency has no complete static baseline.` See [Dependencies](/docs/agent/dependencies).
-
-### A finding you did not expect appears on a new service
-
-The top bar shows `watched 12 days` in amber. It does so for 30 days after the service first reported, since code that runs weekly or monthly reads as never hit until it runs. Wait for a full cycle of the job before you act on the row. See [Dates](dates).
-
-## A count shows a tilde
-
-Five counts in the panel come from the dependency listing: **Unused dependencies**, **Dependencies failed to load**, **Dependencies failed to initialise**, **Dependencies** and **Absent references**. Each count has a `~` after it while some in-scope instance has not sent its whole listing. Every dependency the page shows is right. The list can lack some. The count settles when each in-scope run has sent its listing. The **Instances** page shows `incomplete` in the **Dependencies** column for each instance still waiting.
-
-## Sign-in fails
-
-After a failed sign-in, the page **Sign-in did not complete** shows one of the messages below and a **Try again** button. [Sign-in and sessions](sign-in) describes the methods and the sessions.
+### The overview shows no graph
 
 | Message | Cause and fix |
 |---|---|
-| `The sign-in attempt expired. Try again.` | The sign-in began more than 10 minutes ago, or the browser dropped the cookie it set. Choose **Try again**, and keep the same browser. |
-| `The sign-in response did not match this browser. Try again.` | The response does not match the sign-in this browser began, for example because you began a second sign-in in another tab. Begin again and finish in one tab. |
-| `Sign-in was cancelled.` | The sign-in page of the identity service reported an error, or you cancelled. Try again. |
-| `Sign-in could not be completed. Try again in a moment.` | Otherlode could not finish the exchange or read your user. Try again. |
-| `No user is set up for you here. An admin or an operator must add your email before you can sign in. If you could sign in here before, ask an admin to delete your user and add it again.` | No user matches your email. It also shows when the tenant is being deleted or its single sign-on link is removed. Ask an admin to add your email. See [Manage users and roles](users). |
-| `Your tenant requires single sign-on. Sign in again through your company's single sign-on. If you do not see it, ask your admin.` | The tenant enforces single sign-on, and you signed in another way. Use your company's single sign-on. See [Set up single sign-on](sso). |
-| `Impersonated sign-ins are not accepted here.` | The sign-in came from an impersonation session. Otherlode refuses these. Sign in as yourself. |
-| `That way of signing in is not accepted here. Sign in with Google, Microsoft, GitHub or your company's single sign-on.` | The sign-in used a method such as a password or a magic link. Use one of the four named. |
-| `Sign-in needs one of your organizations picked, which this page cannot do. Ask your admin.` | The identity service asked for one of your organizations to be picked and Otherlode could not finish the sign-in, or it returned a single sign-on sign-in with no organization. Ask an admin to check your single sign-on connection. |
-| `Sign-in failed.` | Otherlode sent a code the page does not know. Try again, and ask an admin if it repeats. |
+| "No run in scope." | No run matches the scope. [Change it](#the-page-is-empty-after-you-change-the-scope). |
+| "Nothing judged." | Runs match, but all of them are [kept out of every finding](#an-instance-is-kept-out-of-every-finding). **Instances** in the evidence list then reads "2, all kept out of every finding". |
+| "No endpoints or entry methods to draw" | The runs reported nothing to start a graph from. If a line such as "A grpc-java server started" follows, the service uses a [framework the agent doesn't cover](inventory#framework-markers). If a line such as "chi-5: The build did not weave the module" follows, an [endpoint module is off](inventory#modules-that-are-switched-off). |
 
-If you can reach more than one tenant, a page titled **Choose a tenant** follows a successful sign-in. It shows `This choice expired. Sign in again.` with a **Back to sign in** link when you wait too long, and `The tenants could not be loaded. Try again in a moment.` when the list fails.
+### The call graph is too large to resolve
 
-### AuthKit's sign-in page appears with no message
+"The call graph is too large to resolve." means that Otherlode gave up on this scope's **Unreached clusters** and code path graph. It doesn't mean that there are none. Every other finding is unaffected.
 
-When your session ends, the browser goes to AuthKit's sign-in page and says nothing. A session ends when you sign out, when it sits idle too long, when it reaches its maximum age, when an admin deletes your user, when the tenant enforces single sign-on and your session did not come through it, when the tenant's single sign-on organization is unlinked and your session came through it, and when the tenant is deleted. Sign in again. See [Sign-in and sessions](sign-in).
+Clear any version or seen-within filter and **Known for at least (days)**, because the unfiltered page [allows a larger graph](unreached-clusters#a-graph-too-large). If you still see it, email [support@otherlode.dev](mailto:support@otherlode.dev) with the service's namespace, name and environment.
 
-### A page shows only the word unavailable
+### Never loaded is empty
 
-The session check failed, and the page shows Otherlode's answer as plain text, such as `unavailable`. Reload the page. The text `internal error` means Otherlode failed on that request. It is not about your session.
+Otherlode can list a class that never loaded only if the agent sent a list of all your classes. Turn on [`staticBaselineEnabled`](/docs/agent/classes#enable-the-baseline) and wait for the scan to finish.
+
+To see whether that has happened, look at **Instances** in the evidence list, in the top bar. "3, all with a complete baseline" is what you want. "3, 2 with a complete baseline" is enough for a finding, but the third instance can hold rows back while it is live and has sent no counts. If no instance has a complete baseline, the page stays empty.
+
+If there is no **Never loaded** item at all, the service is written in Go, which [sends no such list](findings#counts-in-the-panel). [Never loaded](findings#never-loaded) lists every condition.
+
+### A class is under Failed to load and not under Never loaded
+
+The JVM tried to load the class and couldn't, so Otherlode doesn't call it unused. Fix the deployment. The overview counts these, such as "2 classes failed to load", and the **Failed to load** item appears only when there are some. See [Failed to load](findings#failed-to-load).
+
+### A class is under Failed to initialise and not under Never initialised
+
+The JVM found the class and couldn't use it, because its static initialiser threw or the verifier rejected it. Its code could never run, so Otherlode doesn't call it, or a class that fails because of it, unused. The **Reasons** column says which of the two it was, and **Carried from** names the superclass or interface that failed. The overview counts these, such as "2 classes failed to initialise". See [Failed to initialise](findings#failed-to-initialise).
+
+### A method or endpoint reads without evidence
+
+A method has 0 hits and isn't under **Never hit**, or an endpoint reads **Without evidence** and not **Never called**. The overview counts them, such as "3 methods and conditions without evidence". Otherlode can't tell whether the code was unused or a hit went unreported. The overview says which it is:
+
+| The overview says | What to do |
+|---|---|
+| "1 instance with the verifier unwatched" | The agent couldn't watch this JVM for classes that fail verification. Look in its log for `classes the JVM's verifier rejects will not be named on this JVM` or `reading the verifier's rejections failed`. |
+| "1 instance with an unplaced verification failure" | Some class failed verification, and the agent couldn't tell which. Look for a `VerifyError` in the application's log. |
+| "1 instance skipped a class" or "2 skipped classes" | The agent couldn't count anything in a class. See below. |
+
+For the first two, the finding comes back once another run that can prove it reports the same code, for example after a restart.
+
+**A skipped class** holds back every finding about its code, whatever other instances report. An endpoint isn't affected. To fix it:
+
+1. Find the reason in the agent's log. The agent logs a line for each class, such as `otherlode: instrumentation failed for com.acme.shop.Report, class will run uninstrumented`. [A class is skipped](/docs/agent/troubleshooting#a-class-is-skipped) explains each. A Go agent can skip a whole package.
+2. Fix it and restart the application.
+3. The findings don't come back by themselves, because Otherlode remembers that the class was skipped, even after that run has expired. Use a version or seen-within filter that leaves the old run out, or email [support@otherlode.dev](mailto:support@otherlode.dev) to have the environment deleted.
+
+[Without evidence](findings#without-evidence) has the full rules.
+
+### A method or condition is not under Never hit
+
+Usually it is in one of these places:
+
+- **Another row covers it.** A condition inside a method that never ran isn't listed on its own, nor is a method of a class that was [never initialised or instantiated](findings#never-hit).
+- **It is routine.** "1 condition not listed, since its untaken path is routine", or "3 conditions not listed, since their untaken paths are routine", has a **Show** link.
+- **It is never judged**, because it is an [inline or generated method](findings#what-every-finding-shares), or compiler output the agent doesn't recognise, which the overview counts as "in unread shapes".
+- **Its counts are behind.** The overview says so, such as "3 methods and conditions with counts behind". [Wait for the run to settle](scope#runs-that-are-not-settled).
+- **A run lost its history**, which holds back every such finding. The evidence list has a **History lost** line. [What to do](scope#runs-that-lost-their-history).
+
+### Rows vanish after you set Known for at least or Stale after
+
+"1 condition path was left out because its dates are not known for the whole service." With more than one, it reads "4 condition paths were left out because their dates are not known for the whole service." Otherlode can't tell how old these are, so a filter by days leaves them out. Clear **Known for at least (days)** to see them on **Never hit**. **Stale hit** always leaves them out. The API counts them as `capped_hidden`.
+
+The sentence can show with no filter set. Then a run that might have held the only hit has been deleted, and Otherlode no longer calls those paths never hit. See [Capped dates](dates#capped-dates).
+
+### An instance is kept out of every finding
+
+A **Collector older than agent** badge on the **Instances** page means that your collector dropped fields it didn't know. Otherlode can't tell what is missing, so it bases no finding on that run. **Upgrade the collector to the agent's version or later.** Runs that start after that count. See [the collector's own warning](/docs/collector/troubleshooting#the-collector-warns-that-it-dropped-fields-it-does-not-know).
+
+Until the old run expires:
+
+- What it did use is still protected: Otherlode doesn't list code as unused if such a run hit, called or loaded it. [How findings are judged](how-it-works#a-run-with-dropped-or-unknown-fields-makes-no-claim) has the full list.
+- The evidence list says how many there are: **Stripped runs** reads "1 run, kept out of every finding", and **Instances** something like "3, 2 judged with a complete baseline, 1 kept out of every finding".
+- The badge describes the instance's latest run only. An instance with the badge can still count through an earlier run, and then **Instances** doesn't call it kept out.
+
+A service whose runs are all like this is still in the service list.
+
+### A run carried fields Otherlode does not know
+
+An **Otherlode older than agent** badge means that the agent is newer than Otherlode, and sent something that Otherlode can't read yet. The run is left out of findings as [above](#an-instance-is-kept-out-of-every-finding).
+
+You don't have to change anything. Runs that start once Otherlode has caught up count in full. If new runs keep getting the badge, email [support@otherlode.dev](mailto:support@otherlode.dev).
+
+### A never-called endpoint is missing
+
+If it reads **Module disabled** on the **Endpoints** page, the agent stopped counting that framework's requests in at least one run, so nobody knows whether the endpoint was called. The notice **Endpoint modules switched off** on the same page [gives the reason](inventory#modules-that-are-switched-off). Fix it, and then [leave the old run out](findings#when-an-endpoint-module-switched-itself-off) to get the finding back.
+
+If it reads **Counts behind** or **Without evidence**, see [the entry on evidence](#a-method-or-endpoint-reads-without-evidence).
+
+### The dependency lists look short
+
+"The dependency listing has not fully arrived from 2 instances." An agent sends its list of dependencies shortly after startup, so wait a little. A dependency can be missing until then, or read as unloaded although it was used.
+
+Two other notes can show there: "No in-scope run records references." and "Some run that judged a dependency does not record all your code's references." Both mean that Otherlode can say less about whether your code [references a dependency](findings#a-listing-that-has-not-fully-arrived).
+
+### A finding you did not expect appears on a new service
+
+The top bar shows how long the service has been watched, such as "12 days", in amber for the first 30 days. Code that runs once a month reads as never hit until it runs. Wait until your weekly and monthly jobs have run before you act on a row. See [Watched since](dates#watched-since).
+
+## A count shows a tilde
+
+A `~` after a count means that some instance hasn't sent its whole list of dependencies yet, so the count can still change. What the page lists is right, but the list may lack something.
+
+You'll see it after **Unused dependencies**, **Dependencies failed to load**, **Dependencies failed to initialise**, **Dependencies**, **Absent references** and **Not seen in production**, and in the service list. On the **Instances** page, the instances it is waiting for read `incomplete` under **Dependencies**.
+
+## A page does not load
+
+| Message | Cause and fix |
+|---|---|
+| "Computing…" | Otherlode hasn't worked out this page yet, usually because the service, environment or version is new. Leave the page open: it [checks again every 30 seconds](how-it-works#when-a-page-says-computing). |
+| "Last refresh failed" and a time | Otherlode tries again by itself, within minutes or after an hour. |
+| "Your account could not be loaded. Unavailable. Try again in a moment." | Otherlode couldn't check your session. Reload the page. |
+| "Otherlode could not be reached. Try again in a moment." | Your browser is offline, or can't connect to Otherlode. If the page is titled **Sign in to Otherlode**, choose **Sign in** once you're back online. |
+
+Any page can say that something "could not be loaded", followed by a reason:
+
+| Reason | Cause and fix |
+|---|---|
+| "Another read of live findings is running; try again." | Otherlode works out a filtered page [one at a time](how-it-works#pages-worked-out-as-you-open-them), and yours didn't get its turn. Try again. |
+| "The read did not finish in the time allowed." | The page took too long to work out. Clear the version or seen-within filter, and **Known for at least (days)**. |
+| "The scope is too large to read live." | The same, but trying again won't help. |
+| "Rate limit exceeded." | Your tenant is reading too much at once. Wait a moment. |
+| "Service not found." | The address names a service that your tenant doesn't have. |
+| "Internal error." | Otherlode failed. If it goes on, email [support@otherlode.dev](mailto:support@otherlode.dev) with the address of the page. |
+
+## Sign-in fails
+
+The page **Sign-in did not complete** shows one of these messages, and its address ends with the code, such as `/login?error=expired`. **Try again** starts over.
+
+| Message | Cause and fix |
+|---|---|
+| "The sign-in attempt expired. Try again." `expired` | You took more than 10 minutes, finished in a different browser, or block cookies for `app.otherlode.dev`. On the page that asks you to choose a tenant, it means that you took more than 5 minutes or had chosen already. |
+| "The sign-in response did not match this browser. Try again." `state` | You probably began a second sign-in in another tab. Finish in one tab. |
+| "Sign-in was cancelled." `denied` | You, or your sign-in provider, cancelled it. |
+| "Sign-in could not be completed. Try again in a moment." `unavailable` | Otherlode or the sign-in service had a problem, or too many people signed in at once, for example from the same office network. Wait a minute. |
+| "No user is set up for you here. An admin or an operator must add your email before you can sign in. If you could sign in here before, ask an admin to delete your user and add it again." `no_account` | See [No user is set up for you here](#no-user-is-set-up-for-you-here). |
+| "Your tenant requires single sign-on. Sign in again through your company's single sign-on. If you do not see it, ask your admin." `sso_required` | See [Your tenant requires single sign-on](#your-tenant-requires-single-sign-on). |
+| "Impersonated sign-ins are not accepted here." `impersonated` | Someone else signed in on your behalf. Sign in yourself. |
+| "That way of signing in is not accepted here. Sign in with Google, Microsoft, GitHub or your company's single sign-on." `method_not_allowed` | Use one of the four. |
+| "Sign-in needs one of your organizations picked, which this page cannot do. Ask your admin." `organization_choice` | Your single sign-on didn't say which organization you belong to. Ask an admin to check the [SSO connection](sso#set-up-an-sso-connection). |
+| "Sign-in failed." | Try again. If it goes on, email [support@otherlode.dev](mailto:support@otherlode.dev) with the page's address. |
+
+On the page **Choose a tenant**, "This choice expired. Sign in again." means that five minutes have passed, so choose **Back to sign in**, and "The tenants could not be loaded. Try again in a moment." that Otherlode couldn't read the list.
+
+### No user is set up for you here
+
+- **Nobody has added you.** Ask an admin to [add your email](users#add-a-user). It has to be the email that your Google, Microsoft, GitHub or company account reports, and the provider must have verified it.
+- **You could sign in before.** Your account at the provider was probably deleted and created again. Your user in Otherlode still belongs to the old one, so an admin has to delete the user and add it again.
+- **You signed in through your company, and expected a user to be created.** [Just-in-time provisioning](sso#provision-users-just-in-time) is off, or your email isn't on one of the tenant's verified domains.
+- **Your company's single sign-on isn't linked to a tenant**, or no longer is. Ask an admin to check the **Single sign-on** page.
+- **The tenant is being deleted.**
+
+### Your tenant requires single sign-on
+
+Google, Microsoft and GitHub don't work for a tenant that [enforces SSO](sso#enforce-sso). On the sign-in page, enter your company email, so that it sends you to your company's own sign-in.
+
+If it doesn't, your email isn't on one of the tenant's verified domains, or the SSO connection is down. Ask an admin to check both. If no admin can sign in either, email [support@otherlode.dev](mailto:support@otherlode.dev).
+
+### You are suddenly on the sign-in page
+
+Your session ended, and the page doesn't say why. The usual reason is 7 days without use, or 30 days since you signed in. Sign in again. [How a session ends](sign-in#how-a-session-ends) lists the other reasons.
 
 ### Sign-out failed
 
-The page reads `Sign-out failed, so you are still signed in. Try again.` Otherlode did not end the session. Choose **Sign out** again in the tenant menu.
+"Sign-out failed, so you are still signed in. Try again." Choose **Sign out** again.
 
-## A page says only admins can see it
+## Only admins can see this page
 
-```text
-Only admins can see this page.
-```
+"Only admins can see this page." shows for a viewer on **Users**, **API keys**, **Single sign-on**, **Redaction** and **Audit log**. Ask an admin to [change your role](users#change-a-role), then reload the page.
 
-This replaces **Users**, **API keys**, **Single sign-on**, **Redaction** and **Audit log** for a viewer. A viewer reads everything in the tenant and changes nothing. Ask an admin to change your role on the **Users** page, then reload the page. See [Manage users and roles](users).
+## The API answers an error
 
-## The API answers 401, 403, 404, 429 or 503
+[Read API](api#errors) lists every status with its cause. The ones people ask about most:
 
-Every body is JSON, in the shape `{"error":"<message>"}`. The read API sits under `/api/v1/` on `app.otherlode.dev` and takes `Authorization: Bearer <key>` with a `read` key. See [Read API](api).
-
-| Status | Body | Cause and fix |
-|---|---|---|
-| 401 | `{"error":"unauthorized"}` | No `Authorization` header, a header that is not `Bearer <key>`, or a key that is unknown, revoked or expired. A request that has an `Authorization` header never falls back to a session cookie, even an empty header. |
-| 403 | `{"error":"this route needs a read key"}` | The key has the `ingest` scope. Create a `read` key. |
-| 403 | `{"error":"this needs an admin"}` | The request has no admin session. The audit log and the admin routes answer an admin's browser session only, never a key. Use the web app. |
-| 403 | `{"error":"cross-origin request"}` | A browser session sent a change from another site. Make the change from the web app itself. |
-| 404 | `{"error":"service not found"}` | The tenant has no service at that namespace and name. Check the `namespace` and `service` parts of the path against the **Services** page. A service with no production run is not listed. |
-| 429 | `{"error":"rate limit exceeded"}` | Your read key sent more reads than its [rate limit](api#rate-limit) allows, or your tenant sent more at once than it may have in flight. Wait the seconds in `Retry-After` and send the request again. A script that reads in a loop or in parallel slows down or sends fewer requests at once. |
-| 503 | `{"error":"unavailable"}` | Otherlode could not check the key or the session. A request with a key gets `Retry-After: 5`. Retry. |
-
-A key never has a role, so `/api/v1/me` answers `"user":null` for a key.
-
-### The API answers 422
-
-`/unreached-clusters`, `/call-edges`, `/class-call-edges`, `/method-call-edges`, `/graph-roots` or `/graph-closure` answers `422` with "the call graph of this scope is too large to resolve". `/unreached-clusters` answers it when the clusters passed the limit on the work Otherlode does to resolve them, and the three call-edge routes when the graph of the runs did. The two graph routes answer it when either did. See [The call graph is too large to resolve](#the-call-graph-is-too-large-to-resolve).
-
-Any route that reads live answers `422` with "the scope is too large to read live" when the scope is too large for the server's memory. A live read of an environment or a version loads the whole service, so naming one does not help. A window with `active_within_days` loads fewer runs only when it leaves out some runs of an environment and version it includes, and a report, `/unreached-clusters` or graph read of one also reads the class names of every run. A request that a snapshot serves takes no turn for a live read and never answers this, so send one of those. See [live reads](api#live-reads).
-
-### The API answers 400
-
-A query parameter is wrong. The body names it, for example `limit must be between 1 and 5000`, `offset must be 0 or greater`, `active_within_days must be a whole number from 1 to 36500`, `days must be a whole number from 1 to 36500`, `routine must be "exclude" or "include"`, or `kind must be "method" or "branch"`. Fix the parameter. [Read API](api) lists each route's parameters.
+| Status and `error` | Cause and fix |
+|---|---|
+| `401` "unauthorized" | The key is missing, unknown, revoked or expired. The header has to read `Authorization: Bearer <key>`. |
+| `403` "this route needs a read key" | You used an `ingest` key. [Create a `read` key](api-keys#create-a-key). |
+| `403` "this needs an admin" | No key can use this route. Users, keys, SSO, redaction and the audit log work only in the web app, for an admin. |
+| `403` "cross-origin request" | A page on another site sent the change. Make it in the web app. |
+| `404` "service not found" | Check the namespace and the name in the path against the **Services** page. |
+| `404` "service not tracked" | See [The service is not tracked](#the-service-is-not-tracked). |
+| `404` "404 page not found", as plain text | The path has a typo, or you called `ingest.otherlode.dev`. The read API is on `app.otherlode.dev`, under `/api/v1/`. |
+| `422` "the call graph of this scope is too large to resolve" | See [The call graph is too large to resolve](#the-call-graph-is-too-large-to-resolve). |
+| `422` "the scope is too large to read live" | Drop `active_within_days`, and ask for [something a snapshot serves](api#live-reads). |
+| `429` "rate limit exceeded" | Wait for `Retry-After`, and send fewer requests at once. See [the limit](api#rate-limit). |
+| `503` "unavailable" | Otherlode couldn't check the key, which may be fine. Try again after `Retry-After`. |
+| `400` | The message names the parameter and what it takes, such as "limit must be between 1 and 5000", "active_within_days must be a whole number from 1 to 36500" or `routine must be "exclude" or "include"`. |
