@@ -4,26 +4,24 @@ description: Attach the agent to one service on your machine, send straight to O
 order: 20
 ---
 
-This quickstart connects one service on your machine to Otherlode, so you can see it work before you change a deployment. You create an ingest key, attach the agent to your service with that key, and then find the service and its first report in Otherlode.
-
-It isn't a production setup. In production you can put a collector between your agents and Otherlode. It blanks string literals before they leave your network, it's the one place that holds the ingest key, and it's the only host that needs a route to the internet. [Add a collector](/docs/collector/add) says when you need one.
+Connect one service on your own machine to Otherlode, and see what it reports before you change a deployment. You create an ingest key, start your service with the agent attached, and then open its first report.
 
 ## Before you start
 
-You need these four things:
+You need:
 
 - A tenant on Otherlode, and the admin role in it. During early access, [request access](/early-access) to get one.
-- A JVM service on JDK 17 or later that you can start from a shell, on a machine that can reach `https://ingest.otherlode.dev`.
-- The package your own code lives in, such as `com.acme.shop`.
+- A service that runs on JDK 17 or later and that you can start from a shell, on a machine that can reach `https://ingest.otherlode.dev`.
+- The name of the package your own code lives in, such as `com.acme.shop`.
 - `curl`, to download the agent.
 
 ## Create an ingest key
 
-The agent sends this key with everything it sends, and the key names your tenant.
+The key tells Otherlode whose data it is receiving.
 
 1. Sign in at `https://app.otherlode.dev`, open the tenant menu in the top bar, then click **Admin**.
 2. Open **API keys** and click **Create key**.
-3. Enter a name for this machine, such as `quickstart-laptop`, choose the scope **Ingest**, and create the key. A key per machine or deployment lets you revoke one without the others.
+3. Enter a name for this machine, such as `quickstart-laptop`, choose the scope **Ingest**, and create the key. With a key for each machine or deployment, you can revoke one without the others.
 4. Copy the key. The page shows it only once.
 
 ## Attach the agent to your service
@@ -34,13 +32,13 @@ Download the agent jar from Maven Central:
 curl -fLO https://repo1.maven.org/maven2/dev/otherlode/otherlode-agent/{{agentVersion}}/otherlode-agent-{{agentVersion}}.jar
 ```
 
-Paste the ingest key from the last step. The agent reads it from `OTHERLODE_AUTH_TOKEN`, and `read -s` keeps it off the screen and out of your shell history:
+Run this command, paste the ingest key and press Enter. Nothing shows as you paste. The agent reads the key from this variable, and `read -s` keeps it off the screen and out of your shell history:
 
 ```bash
 read -rs OTHERLODE_AUTH_TOKEN && export OTHERLODE_AUTH_TOKEN
 ```
 
-Start your service from the same shell, with the `-javaagent` flag before `-jar`. Set `serviceName` to the name you want to see in Otherlode, `includePackages` to your own code's package, `environment` to a name for where it runs, and `exportUrl` to Otherlode's ingest address. `staticBaselineEnabled=true` makes the agent list your classes once without loading them, so Otherlode can report the ones that never load:
+Start your service from the same shell, with `-javaagent` before `-jar`:
 
 ```bash
 java \
@@ -48,40 +46,50 @@ java \
 	-jar shop.jar
 ```
 
-To list more than one package, separate them with a semicolon, as in `includePackages=com.acme.shop;com.acme.billing`. If you start your service with Gradle, a Spring Boot fat jar or a container instead, [Attach the agent](/docs/agent/attach) shows the flag for each. [Enable the baseline](/docs/agent/classes#enable-the-baseline) covers what the scan costs.
+Change these to suit your service:
 
-The agent writes to stderr through the JVM's logger. Each message starts with `otherlode:`, and the logger puts its level in front, as in `INFO: otherlode:`, below a line with the time and the class that logged it. A healthy start prints one message that names the endpoint modules it installed:
+- `serviceName` is the name you want to see in Otherlode.
+- `includePackages` is your own code's package. To give more than one, separate them with a semicolon and put the whole `-javaagent` flag in quotes, as in `"-javaagent:...,includePackages=com.acme.shop;com.acme.billing,..."`.
+- `environment` is a name for where the service runs.
+
+Leave the other two as they are. `exportUrl` is Otherlode's ingest address. `staticBaselineEnabled=true` makes the agent list your classes without loading them, so that Otherlode can report the ones that never load. [Enable the baseline](/docs/agent/classes#enable-the-baseline) says what that costs.
+
+If you start your service with Gradle or in a container, [Attach the agent](/docs/agent/attach) shows where the flag goes.
+
+### Check that the agent started
+
+The agent logs to stderr, and each message starts with `otherlode:`. A healthy start prints one that names the endpoint modules it installed:
 
 ```text
-otherlode: installing endpoint modules: javalin-6, javalin-7, jaxrs, jdk-httpserver, ktor-2, ktor-3, micronaut, micronaut-3, servlet, spring-webflux, spring-webmvc, vertx-web
+INFO: otherlode: installing endpoint modules: javalin-6, javalin-7, jaxrs, jdk-httpserver, ktor-2, ktor-3, micronaut, micronaut-3, servlet, spring-webflux, spring-webmvc, vertx-web
 ```
 
-A HotSpot JVM prints its own line, `Sharing is only supported for boot loader classes because bootstrap classpath has been appended`, which is harmless. See [The CDS warning](/docs/agent/compatibility#the-cds-warning).
+If you see `includePackages is not set` instead, the option is missing or empty, and the agent has turned itself off. When it can find your main class, the message suggests a package to use. [Choose includePackages](/docs/agent/attach#choose-includepackages) has more on the option.
 
-If the agent prints `includePackages is not set`, the option is missing or empty and the agent instruments nothing. When it can find your main class, the line suggests a package to use. [Choose includePackages](/docs/agent/attach#choose-includepackages) covers the option.
+The JVM may also print `Sharing is only supported for boot loader classes because bootstrap classpath has been appended`. It is harmless, and [The CDS warning](/docs/agent/compatibility#the-cds-warning) explains it.
 
 ## See the service in Otherlode
 
-The agent sends a batch every 60 seconds, even when nothing ran, so your service shows within about a minute of startup.
+Open `https://app.otherlode.dev`. The **Services** page opens first and lists your service under its `serviceName`. The agent sends a batch every 60 seconds, even when nothing ran, so the service shows within about a minute of its start. Until then the page says "No service has reported yet."
 
-Open `https://app.otherlode.dev`. The **Services** page opens first and lists your service under the `serviceName` you set, with its instance count, **Last seen** and **Watched for**. Until a service reports, the page says "No service has reported yet."
+If the service doesn't appear, read the agent's log. A `WARNING` such as `delta export failed, will retry next flush` has the status that ingest answered on the line after it, as in `unexpected status 401`. [Read what ingest answers](/docs/server/connect#read-what-ingest-answers) says what each status means.
 
-If the service doesn't appear, read the agent's log. A `WARNING` such as `delta export failed, will retry next flush` has the status ingest answered on the line after it, as in `unexpected status 401`. [Read what ingest answers](/docs/server/connect#read-what-ingest-answers) says what each status means.
-
-Now use your service for a while, the way its users do. Call its endpoints and run its jobs, so the agent counts the code that runs.
+Now use your service for a while the way its users do. Call its endpoints and run its jobs, so that the agent counts the code that runs.
 
 ## Read the first report
 
-Click your service to open its Overview. The panel lists the findings, each with a count, such as **Never hit** for methods and condition paths that never ran, **Never called** for endpoints that received no request and **Never loaded** for classes that no instance loaded.
+Click your service to open its **Overview**. It says "Computing…" at first, because Otherlode looks for new reports to work out every 5 minutes. The page checks again by itself, so you can leave it open.
 
-A new service has no report until the next refresh computes it, and until then the Overview says "Computing…". After that, the report trails the data by up to about 6 hours on the free plan, and about 20 minutes on the Team and Enterprise plans. So a call you just made can take that long to leave **Never hit**.
+Then it lists the findings, each with a count. Good ones to start with are **Never hit**, the methods and condition paths that never ran, **Never called**, the endpoints that received no request, and **Never loaded**, the classes that no process loaded.
 
-A finding is a lead to check, not proof. It covers only the time the agent watched, so code that runs once a week reads as never hit until it runs. The top bar shows how long the service has been watched, in amber for its first 30 days. [How Otherlode fits together](/docs/start/overview#a-finding-is-a-lead-to-check) explains how to read a finding.
+The report trails your data, by up to about 20 minutes on the Team and Enterprise plans and about 6 hours on the free plan. A method you ran just now can stay under **Never hit** for that long.
+
+After a few minutes of use, most of what you see is code that hasn't had its turn yet. [A finding is a lead to check](/docs/start/overview#a-finding-is-a-lead-to-check), and it means more the longer Otherlode has watched the service. Each page of the service shows that time, in amber for the first 30 days.
 
 ## Next steps
 
-- To blank string literals before they leave your network, keep the ingest key out of your JVMs, or send from hosts with no route to the internet, see [Add a collector](/docs/collector/add).
-- To label runs as production, staging or test, see [Scope and environments](/docs/server/scope).
-- To attach the agent across your deployments, such as on Kubernetes, see [Attach the agent](/docs/agent/attach).
-- To assert which methods, endpoints and classes your tests ran, see [Test your app against the agent](/docs/agent/testkit).
-- To learn what each finding claims and needs, see [Findings](/docs/server/findings).
+- To set up a deployment, such as on Kubernetes, see [Attach the agent](/docs/agent/attach).
+- To decide whether production needs a collector, for example to blank string literals before they leave your network, see [Add a collector](/docs/collector/add).
+- To keep production, staging and your own machine apart, see [Scope and environments](/docs/server/scope).
+- To find out what each finding claims, and what to check before you delete anything, see [Findings](/docs/server/findings).
+- To check in your own tests which methods and endpoints they reach, see [Test your app against the agent](/docs/agent/testkit).
