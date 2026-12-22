@@ -38,8 +38,6 @@ You can pull each release from either of two registries:
 - `ghcr.io/otherlodehq/otherlode-collector`
 - `registry.gitlab.com/otherlodehq/otherlode-collector`
 
-The GitLab registry doesn't have 0.1.2 yet, and its `latest` is 0.1.1. Use the image on `ghcr.io` until it does.
-
 Both have `linux/amd64` and `linux/arm64`. Each registry builds its own image from the same release tag, so their digests differ. The image runs as a non-root user and has no shell. It listens on port 4319 on every address, or on what you set in `OTHERLODE_COLLECTOR_ADDR`, whose default is `:4319`.
 
 ### Run it on Kubernetes
