@@ -1,78 +1,82 @@
 ---
 title: Manage users and roles
-description: Add users, change their roles, delete them, and know what the last-admin rule and directory sync do to a tenant's users.
+description: Add people to your tenant, change their roles and delete them, why Otherlode refuses to remove the last admin, and what directory sync does to users.
 order: 30
 ---
 
-A user is a person who signs in to Otherlode at `https://app.otherlode.dev`. Every user has one role, and an admin manages the users on the **Users** page. This guide covers that page. [Sign-in and sessions](sign-in) covers how a user signs in.
+Nobody can sign in to your tenant until it has a user for them. An admin adds users on the **Users** page: open the tenant menu in the top bar and choose **Admin**.
 
-## Know what each role can do
+## What each role can do
 
-A user is an admin or a viewer.
+| Role | Can do |
+|---|---|
+| Viewer | Read everything the tenant holds, except the admin pages. A viewer changes nothing. |
+| Admin | The same, and manage users, [API keys](api-keys), [single sign-on](sso) and the [redaction requirement](require-redaction), and read the [audit log](audit-log). |
 
-- A viewer reads everything the tenant holds and changes nothing.
-- An admin does the same, and also manages the tenant's users, its API keys, its single sign-on connection and its [redaction requirement](require-redaction), and reads its audit log.
+A viewer who opens an admin page sees "Only admins can see this page." An API key has no role and can't do any of the admin's work.
 
-Only an admin sees **Admin** in the tenant menu in the top bar. A viewer who opens an admin page sees "Only admins can see this page." The admin routes also refuse every request that does not come from an admin's browser session, so an API key cannot call them.
-
-An email names at most one user in a tenant. The same person in two tenants is two users, each with its own role. Adding someone to your tenant never changes their access to another tenant.
-
-## Open the Users page
-
-Open the tenant menu in the top bar and click **Admin**. The **Users** page opens first.
+A user belongs to one tenant. Someone who works in two tenants has a user in each, with its own role, so nothing you do here changes their access anywhere else.
 
 ## Add a user
 
-To let a person sign in, add their email to the tenant.
-
 1. Click **Add user**.
-2. Enter the person's **Email**.
+2. Enter the person's **Email**. Use the address that their Google, Microsoft or GitHub account, or your single sign-on, reports.
 3. Pick a **Role**.
 4. Click **Add user**.
 
-The person signs in with that email. The sheet rejects an email that is not an address such as `name@example.com`. An address can have at most 254 characters and cannot contain a space or a hidden character, such as a zero-width space. The page trims spaces around the email.
+Otherlode sends no invitation, so tell the person to sign in at `https://app.otherlode.dev`. See [Sign-in and sessions](sign-in).
 
-If the tenant already has a user with that email, the sheet shows "a user with this email already exists". The comparison ignores case. The message never says whether the email names a user in another tenant, and a user in another tenant does not stop you.
+| Message | What to do |
+|---|---|
+| "email must be an address such as name@example.com" | Correct the address. It can have at most 254 characters, with no space or hidden character inside it. |
+| "a user with this email already exists" | Your tenant already has this user. Upper and lower case don't matter. |
 
-A tenant that turns on [just-in-time provisioning](sso) also gives a viewer to a person you did not add, at their first single sign-on login.
+A tenant that enforces SSO can turn on [just-in-time provisioning](sso#provision-users-just-in-time) instead, which creates a viewer the first time someone signs in.
 
-## Change a user's role
+## Change a role
 
-Pick the other role in the user's **Role** select. The change applies at once, also to a session that is already open. Picking the role a user already has changes nothing.
+Pick the other role in the user's **Role** select. It applies at once, even to someone who is signed in.
 
-If you pick **Viewer** on your own row, you lose the admin pages at once, and only another admin can make you an admin again. Confirm with **Make me a viewer**.
+If you make yourself a viewer, you lose the admin pages at once and only another admin can give them back. The page asks you to confirm with **Make me a viewer**.
 
 ## Delete a user
 
-Click **Delete** on the user's row, then **Delete user** in the confirmation sheet.
+Click **Delete** on the user's row, then **Delete user**. The person is signed out of every browser at once.
 
-The user's sessions end when you confirm, so the person is signed out of every browser. Their next request is refused.
+You can delete your own user. You're signed out, and you can't sign in again until an admin adds you back.
 
-If you delete your own user, you are signed out at once, and you cannot sign in again unless an admin adds you back. Otherlode sends you to AuthKit's sign-in page.
+Removing someone at your identity provider doesn't do this unless you use [directory sync](#what-directory-sync-does-to-users). Until you delete the user here, their open sessions keep working.
 
 ## Keep at least one admin
 
-A tenant always keeps one admin who can sign in. An admin counts once they have signed in at least once. While your tenant enforces SSO, they must also have signed in through your SSO connection. Otherlode refuses to make such an admin a viewer, or to delete them, when no other admin counts. Both refusals give this message:
+Otherlode refuses to delete the last admin who can sign in, or to make them a viewer:
 
 ```text
 this is the tenant's last admin who can sign in; make another user an admin and have them sign in first
 ```
 
-To change your own role or delete your own user when you are the only admin who counts, first give another user the **Admin** role and have them sign in. An admin who doesn't count can always be made a viewer or deleted.
+Give another user the **Admin** role and have them sign in, then try again. A new admin counts only after they have signed in once. While your tenant enforces SSO, they must have signed in through your SSO. An admin who doesn't count yet can always be deleted or made a viewer.
 
-The rule covers changes made on this page. Directory sync is not stopped by it. If your directory removes the last admin, the tenant is left with no admin, and an operator has to add one. Email [support@otherlode.dev](mailto:support@otherlode.dev) to ask for it.
+The rule doesn't stop directory sync. If your directory removes the last admin, email [support@otherlode.dev](mailto:support@otherlode.dev) to have one added.
 
 ## What directory sync does to users
 
-If your tenant uses directory sync, your identity provider tells Otherlode when a person leaves, is suspended, or changes email. Otherlode applies each change to that person's user. A scheduled job reads these events once a day, so a change takes effect at the next run and not at the moment you make it in your directory. [Set up single sign-on](sso) covers turning directory sync on.
+With [directory sync](sso#set-up-directory-sync), your identity provider tells Otherlode when someone leaves, is suspended or changes email. Otherlode applies the changes **once a day**. To cut off access sooner, delete the user yourself.
 
-- **How Otherlode finds the user.** The first event for a person finds their user by any email the directory holds for them, ignoring case, and remembers which directory person it is. Later events find that user by the directory person, whatever their email has become. A user already tied to a person in a directory is never matched by email. When you delete a directory, its users are no longer tied to it, so a directory you set up again finds them by email. An email that holds a NUL character is skipped.
-- **A person is deleted or suspended.** Otherlode deletes their user, even when it is the tenant's last admin, and their sessions end. It also deletes any other user that has one of the person's emails and isn't tied to a directory person.
-- **A person changes email.** The user keeps its role and takes the new email. If another user of the tenant already has the new email, or the new email is not one you could add on the **Users** page, nothing changes. If the new email is not on one of your verified domains, nothing changes either, and the [audit log](audit-log) records **Email change refused**. The same happens for a user who has never signed in and whose email is not on one of your verified domains, whatever the new email.
-- **A removal event is older than the user.** If you added the person back more than a minute after the event, Otherlode skips the removal. Inside that minute the deletion goes ahead.
+| In your directory | In Otherlode |
+|---|---|
+| A person is deleted or suspended | Their user is deleted and their sessions end, even if they are the last admin. |
+| A person's email changes | Their user takes the new email and keeps its role. |
+| A person is added | Nothing. Add them here, or turn on just-in-time provisioning. |
 
-Without directory sync, removing a person at your identity provider leaves their user and their open sessions here. Delete their user on the **Users** page to end their sessions at once.
+Some changes don't go through:
 
-## Find who changed a user
+- **The new email isn't on one of your [verified domains](sso#verify-a-domain).** The user keeps the old email, and the audit log records **Email change refused**. The same happens when the user has never signed in and their current email isn't on a verified domain.
+- **Another user already has the new email, or it isn't a valid address.** The user keeps the old email, and nothing is recorded.
+- **You added the person again after they were removed.** Otherlode skips a removal that is more than a minute older than the user.
 
-The audit log records every user added, deleted, or given a new role, and each session a deletion ends. It names the admin, directory sync, or operator who did it. See [Audit log](audit-log).
+The first change for a person finds their user by any email the directory holds for them. From then on Otherlode knows the user by the directory's own record of the person, so a later email change doesn't lose them. A removal also deletes a user that has one of the person's emails and isn't linked to anyone in the directory. If you delete a directory and set it up again, users are matched by email once more.
+
+## See who changed a user
+
+The [audit log](audit-log#changes-to-users-and-keys) records every user added, deleted or given a new role, and who did it.
