@@ -1,131 +1,125 @@
 ---
 title: Dates
-description: What each date in the web app and the read API means, which clock sets it, which scope changes it, and when a date is capped.
+description: What the dates on your code mean, how exact they are, what can change them, and how to judge the age of a finding.
 order: 80
 ---
 
-Findings about unused code depend on dates, such as how long code has been known and when it last ran. This page lists every date Otherlode shows, the name each one has for methods, endpoints, optional parameters, dependencies and failed classes, and the rules that move it. For the filters that choose which runs a read covers, see [Scope and environments](scope).
+Otherlode dates the code it watches, so you can see how long it has known about a method and when that method last ran. Before you act on a finding, check two things: how long the service has been [watched](#watched-since), and which [environment](#dates-are-kept-for-each-environment) the dates come from.
 
-## Dates come from Otherlode's clock
+## What each date means
 
-Every date about your code comes from Otherlode's own clock, at the moment a payload reaches it. It never shows a date from your agent's clock. Agent clocks differ from host to host, and dates taken from many of them could not be put in order. With one clock, the service-wide dates of an item always order as first known, then first hit, then last hit.
+Every method, branch outcome, endpoint, optional parameter and dependency has three dates:
 
-A date therefore trails the event. The agent sends counts at its flush interval, and a payload it has to send again arrives later still. Treat a date as accurate to a flush interval or more. The dates can tell you how long code has gone unused. They are not an audit record.
+- **First known** is when a run first reported that the item exists.
+- **First hit** is when Otherlode first received a count above zero for it.
+- **Last hit** is when Otherlode last saw that count grow.
 
-The API writes every date as a UTC time in ISO 8601 form with a `Z` suffix, such as `2026-09-22T23:19:31Z`.
-
-Two times are not arrival times. `as_of`, shown as **As of** in the evidence list of every service page and on the pages read from a snapshot, is the time Otherlode computed the result: the time its stored snapshot was computed, or the time of a live read. `last_failed_at` in the answer a page gets while its snapshot is being prepared is the time Otherlode last failed to compute the snapshot. It is not the class failure date of the same name below. A day filter on a page read from a snapshot, such as **Stale after (days)**, counts back from `as_of`. See [the snapshots](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots).
-
-## Service-wide dates
-
-Otherlode keeps one set of dates for each method, branch outcome, endpoint, optional parameter and dependency of a service, in each environment. These are the service-wide dates. They belong to the service, not to an instance or a run.
-
-| Date | What it is |
-|---|---|
-| First known | The arrival of the first manifest that named the item. |
-| First hit | The arrival of the first delta batch that showed a count above zero for the item. |
-| Last hit | The arrival of the latest delta batch in which the item's count grew, to within an hour. |
-
-A last hit, a last called date and a last omitted date move only when the stored date is more than an hour old. A batch in which the count grew while the stored date is newer than that leaves it as it was. So a last hit can trail the true one by up to an hour. A first hit and a first called date are exact: the first batch with a count above zero writes them at once.
-
-An item that no run has hit has no first hit and no last hit. The API sends `null` for them. The agent's own timestamps are never used for these dates.
-
-### Names for each kind of item
-
-First hit and last hit change name with the item. The table gives the API field and the column or label in the web app.
+The web app and the API name them to suit the item:
 
 | Item | First known | First hit | Last hit |
 |---|---|---|---|
-| Method or branch outcome | `first_known_at`, **Known since** | `first_hit_at`, **First hit** | `last_hit_at`, **Last hit** |
-| Endpoint | `first_known_at`, **Known since** | `first_called_at`, **First called** | `last_called_at`, **Last called** |
-| Optional parameter | `first_known_at`, **Known since** | `first_omitted_at`, **First omitted** | `last_omitted_at`, **Last omitted** |
-| Dependency | `first_known_at`, **Known since** | `first_loaded_at`, **First loaded** | `last_loaded_at`, **Last loaded** |
+| Method or branch outcome | **Known since**, `first_known_at` | **First hit**, `first_hit_at` | **Last hit**, `last_hit_at` |
+| Endpoint | **Known since**, `first_known_at` | **First called**, `first_called_at` | **Last called**, `last_called_at` |
+| Optional parameter | **Known since**, `first_known_at` | **First omitted**, `first_omitted_at` | **Last omitted**, `last_omitted_at` |
+| Dependency | **Known since**, `first_known_at` | **First loaded**, `first_loaded_at` | **Last loaded**, `last_loaded_at` |
 
-A dependency's last loaded date is the arrival time of the latest delta batch that raised a loaded-class total above zero. The total stops rising soon after startup, and a new run loads the same classes again, so the date follows restarts. Otherlode writes it at most once an hour. It dates the latest load of a class from the library, not its last use. It is `null` for a dependency never loaded. The [stale](findings#unused-dependencies) status shows it.
+An item that has never been hit has no first or last hit, and the API sends `null` for both.
 
-The **Never initialised** and **Never instantiated** pages show **Known since** for a class. It is the first known date of the method that decides the finding. See [Findings](findings).
+**Last loaded** is when a class was last loaded from the dependency, which can be long before the dependency was last used. Most classes load soon after a process starts, so the date tends to follow your restarts. A Go module has no loaded dates, because Go doesn't load classes.
 
-The [Instances](inventory) page shows **First seen** and **Last seen** for each instance. Those are not service-wide dates. **First seen** is when Otherlode first saw the instance, whatever the scope. **Last seen** covers the instance's runs in scope, so it changes with scope, with expiry and with pruning.
+On the **Never initialised** and **Never instantiated** pages, a class's **Known since** is the first known date of the method that decides the finding. A never-loaded class has no dates. A class that failed to load or initialise has [failure dates](#failure-dates) instead.
 
-### Failure dates
-
-A class that failed to load has its own pair of dates, kept for each environment. See [Classes](/docs/agent/classes#failed-to-load) for how the agent decides a class failed. A class that failed to initialise has a pair of its own, kept the same way. See [Classes](/docs/agent/classes#failed-to-initialise).
-
-| Date | API field | Web app |
-|---|---|---|
-| The arrival of the first manifest that named the class as failed | `first_failed_at` | **Failing since** on the **Failed to load** and **Failed to initialise** pages |
-| The arrival of the latest manifest that named it | `last_failed_at` | **Last failed** |
-
-`failing_for_days` is the number of whole days from `first_failed_at` to the time of the read. All three are `null` when no environment in scope has a failure date for the class.
-
-The failure dates are history. A class reads as failed to load only while no in-scope run loaded it, and as failed to initialise only while no in-scope run initialised it, whatever its dates say. A test run or a stripped run writes no failure date. A class that fails to initialise has no date when no manifest from the scoped environments has named the class itself, and its fields on `/failed-to-initialize` are then `null`.
-
-A dependency that only a failed class references has the status `failed-to-load`. Its sites carry `failed_since`, the failing class's `first_failed_at`, and Otherlode labels each such site "failed to load since" and the date. A dependency that only a class that failed to initialise references has the status `failed-to-initialize`, and its sites carry no date.
-
-### Rules that move a date
-
-- A first date moves only earlier, and a last date moves only later. A manifest sent twice, a restart, or a new instance cannot move a date the wrong way.
-- Counts can reach Otherlode before the manifest that names them. The first known date is then no later than the earliest of those counts.
-- A test run and a stripped run write no date. A stripped run is one that carried `fields_stripped`.
-- Scope never changes a date, except through its environment. `version` and `active_within_days` choose which rows a read lists and what their counts add up. They do not change the dates of those rows. A scope on one weekly release still says a method has been known for three years.
-- Expiry never moves a date, and neither does pruning or any other removal of runs. The dates outlive every instance and every run.
-- An operator deletes a service or one of its environments on request. The dates go with it. Only an operator's deletion removes them.
-
-## Dates are kept for each environment
-
-Each environment of a service has its own dates. A smoke test in staging that calls a method once a day keeps its staging dates fresh and leaves its production dates alone. Name an environment in the scope, and every date on the page comes from that environment's rows. Names ignore case and surrounding spaces. Runs that name no environment share the environment `none`, which Otherlode shows as "not named".
-
-With no environment filter, a read combines every environment the service watches. It shows the earliest first date and the latest last date across them. In that view, a call in staging moves the last called date of an endpoint that production never calls. A service watches at most 10 environments, and an environment past them has no dates in any read. See [Scope and environments](scope#a-service-watches-at-most-10-environments).
-
-An environment that the service has never reported has no dates, and its `watched_since` is `null`.
-
-## Capped dates
-
-An item is capped only when it has no service-wide dates. In practice that is a branch outcome with no branch key. The agent leaves out a branch key when two sites in one method share a fingerprint, or when it cannot fingerprint a site. See [Methods and branches](/docs/agent/methods-and-branches) for the key. An outcome with a key has service-wide dates like a method does. A change that alters the key, such as an edit to the outcome's condition, starts its dates over.
-
-A keyless outcome has no service-wide row. Its dates come from the runs in scope instead, and its row carries `dates_capped: true`. These dates are capped, and the scope, expiry and pruning can move them. Once a production run of the environment has been removed, such an outcome makes no never-hit claim, because the removed run may hold the only hit. A removed test run does not count, since a test run is never in scope. It is the environment that counts. In a read that names no environment, a removed production run of any environment of the service has that effect. Otherlode keeps the date of the first removal for each environment, and only an operator's deletion of the environment clears it. A new run does not.
-
-- A capped first date can be later than the true one. It is a lower bound on age.
-- A capped last date can be earlier than the true one. It cannot prove the outcome stale.
-
-A row with service-wide dates has `dates_capped: false`. Otherlode marks a capped **Known since** with an asterisk. Its tooltip reads "Capped to the runs in scope."
-
-### How a filter treats a capped row
-
-A filter that cannot prove a capped row leaves it out and counts it in `capped_hidden`. The count appears in the response of `never-hit`, `stale-hit`, `dependencies` and `endpoints`. A keyless outcome of an environment that has lost a production run is left out and counted in `capped_hidden` on every `never-hit` request, with no filter set.
-
-| Filter | Capped row |
-|---|---|
-| `known_for_days` on `never-hit`, `dependencies` and `endpoints`, **Known for at least (days)** | Kept when its capped first known date is at least that many days ago, since the true date is older still. Left out and counted in `capped_hidden` when it fails. |
-| `days` on `stale-hit`, **Stale after (days)** | Always left out when it would otherwise be listed, and counted in `capped_hidden`. |
-
-Without `known_for_days`, `never-hit` lists capped rows like any other, except the keyless outcomes of an environment that has lost a production run, and `capped_hidden` counts only those. It applies every other filter of the request, such as the class prefix and the kind, and it counts across every page, like `total`. The **Never hit** and **Stale hit** pages give the count when it is above zero.
-
-### Filters that read a date
-
-| Filter | Where | Keeps |
-|---|---|---|
-| `known_for_days` | `never-hit`, `never-initialized`, `never-instantiated`, `unreached-clusters`, `dependencies`, `endpoints` | Items whose first known date is at least that many days ago. |
-| `days` | `stale-hit` | Items whose last hit is older than that many days. The default is 30. |
-| `days` | `endpoints` | The cutoff between the `live` and `stale` statuses: `live` endpoints were last called within that many days, and `stale` ones before that. The default is 30. |
-
-Each value is a whole number from 1 to 36500. On the web pages the fields are **Known for at least (days)** and **Stale after (days)**. **Stale after (days)** starts at 30.
-
-Only `never-hit` and `stale-hit` list capped rows. The other filters in this table read methods, classes and endpoints, which always have service-wide dates.
+An instance's **First seen** and **Last seen** follow different rules, which [Instances](inventory#instances) describes.
 
 ## Watched since
 
-Watched since is when the service first reported in an environment. It is the arrival of the first payload of the environment's first production run. A test run never sets it, so an environment that only test runs have reached has no watched since and no entry in the service list. With no environment filter, watched since is the earliest across the service's environments.
+"Never hit" says little about a service that Otherlode has watched for a week. Code that runs once a month reads as never hit until it runs, so compare any finding with how long the service has been watched. That time is on every page of the service, in amber for the first 30 days, and in the **Watched for** column of the service list. The evidence list on a service's pages adds the date it started.
 
-The API gives it as `watched_since` on each service and each of its environments in `GET /api/v1/services`, and on the responses of `never-hit`, `stale-hit`, `probes`, `never-initialized`, `never-instantiated`, `endpoints`, `optional-parameters` and `dependencies`. It is `null` when the service or the named environment has none.
+Watched since is normally when the first payload of an environment's first production run arrived. Each environment has its own, and with no environment picked you see the earliest. A test run never starts it.
 
-Read a finding's age against watched since. No date can be older than it, and code can only look unused for as long as the service has been watched. A method that was last hit 90 days ago means one thing in a service watched for three years and another in one watched for 90 days. Code that runs weekly or monthly reads as never hit until it runs.
+It can be later than that, because your plan [tracks a fixed number of services](scope#your-plan-tracks-a-fixed-number-of-services) and a service has [at most 10 watched environments](scope#a-service-watches-at-most-10-environments). One over the limit starts being watched when a slot frees up. A service that loses its slot and gets one again starts afresh. Otherlode stores dates in the meantime, so some code can have dates older than its watched since.
 
-Otherlode shows it in two places:
+The API gives this date as `watched_since`, on each service and environment in `GET /api/v1/services`, and on the responses of `never-hit`, `stale-hit`, `probes`, `never-initialized`, `never-instantiated`, `endpoints`, `optional-parameters` and `dependencies`. It is `null` when the service or the environment you name isn't being watched.
 
-- On every page of a service, as how long the service has been watched. The figure is amber while that is under 30 days. The evidence list adds the date the watching started.
-- In the **Watched for** column of the service list, as a length of time alone.
+## How exact a date is
 
-## How Otherlode shows a date
+A date is the time a payload reached Otherlode, by Otherlode's clock. The agent sends its counts once every flush interval, 60 seconds by default, so a date trails the event by up to that long, and by more when the agent has to send a payload again.
 
-A date shown as how long ago it was rounds down and counts a month as 30 days.
+A last hit, last called, last omitted or last loaded date can trail by up to an hour more, because Otherlode moves it only when the stored date is more than an hour old. First dates don't have this delay.
+
+That is exact enough to tell you how many days or months code has gone unused. Don't use the dates as an audit record of when something ran.
+
+Apart from [capped dates](#capped-dates), an item's dates are always in order: first known, then first hit, then last hit. This holds even when the clocks on your hosts disagree.
+
+The API writes dates in UTC, such as `2026-09-22T23:19:31Z`. Where the web app shows how long ago something was, it rounds down and counts a month as 30 days.
+
+## What can change a date
+
+An item's three dates are **service-wide dates**: each environment of a service has one set, whichever runs and instances they came from. A first date only ever moves earlier, and a last date only ever moves later. Restarts, new instances and payloads sent twice can't disturb them.
+
+- **Filtering by version or seen-within window doesn't change dates.** `version` and `active_within_days` choose which rows you see and what their counts add up to. If you filter to this week's release, a method can still read as known for three years.
+- **Removing old runs doesn't change dates.** They outlive every run and instance, so they stay when runs [expire](data-kept#what-otherlode-deletes-on-a-schedule) or are pruned. They go only when an operator deletes the service or the environment at your request.
+- **Test runs and stripped runs don't set dates.** A run is stripped when a collector older than its agent dropped some of its fields and marked it `fields_stripped`, or when it sent fields Otherlode doesn't know. If only such a run hits a method, its last hit stays where it was.
+- **Renaming code starts its dates again.** A method that gets a new name, class or signature is a new method to Otherlode. A branch outcome also starts again when its [branch key](/docs/agent/methods-and-branches#describing-an-outcome) changes, for example because you edited the condition. A dependency keeps its dates when you upgrade it to another version.
+
+## Dates are kept for each environment
+
+Each environment of a service has its own dates. A smoke test that calls a method in staging every day keeps the staging dates fresh and leaves the production dates alone.
+
+Pick an environment to see its dates. With none picked, you get the earliest first date and the latest last date across all of them, so a call in staging can make an endpoint look live when production never calls it.
+
+An environment that the service has never reported from has no dates, and a read shows none for one past the limit of 10 watched environments.
+
+## Capped dates
+
+An asterisk after **Known since**, with the tooltip "Capped to the runs in scope.", means that the row has no service-wide dates. Its dates come from the runs in [scope](scope) instead, so they change with your filters and as old runs are removed. In the API such a row has `dates_capped: true`.
+
+This happens to a branch outcome that has [no branch key](/docs/agent/methods-and-branches#describing-an-outcome), since Otherlode can't recognise it from one build to the next. Everything else has service-wide dates, which none of that affects.
+
+- A capped first date can be later than the true one. The code is at least as old as the date says.
+- A capped last date can be earlier than the true one. It can't prove that the code has gone stale.
+
+An outcome without a branch key also stops being listed as never hit once any production run of its environment has been removed, because that run may have held its only hit. New runs don't bring it back. Only deleting the environment clears this. With no environment picked, a removed run in any of the service's environments has this effect.
+
+### How a filter treats a capped row
+
+When a filter can't tell whether a capped row belongs in the list, it leaves the row out and counts it. The **Never hit** and **Stale hit** pages show the count, for example "2 condition paths were left out because their dates are not known for the whole service." In the API it is `capped_hidden`, which counts across every page of results.
+
+| Filter | What happens to a capped row |
+|---|---|
+| **Known for at least (days)**, `known_for_days` | It is listed when its first known date is old enough, since the true date is older still. Otherwise it is left out and counted. |
+| **Stale after (days)**, `days` on `stale-hit` | It is always left out, and counted if it would have been listed. |
+
+`never-hit` also counts the outcomes it leaves out because a production run was removed, even when you set no filter. `dependencies` and `endpoints` return `capped_hidden` too, but their rows have service-wide dates, so expect 0.
+
+## Filter by date
+
+| Filter | API routes | What it does |
+|---|---|---|
+| **Known for at least (days)**, `known_for_days` | `never-hit`, `never-initialized`, `never-instantiated`, `unreached-clusters`, `dependencies`, `endpoints` | Keeps items first known at least that many days ago. Off by default. |
+| **Stale after (days)**, `days` | `stale-hit` | Keeps items last hit more than that many days ago. The default is 30. |
+| **Stale after (days)**, `days` | `endpoints` | Splits called endpoints into `live`, called within that many days, and `stale`, last called before that. The default is 30. |
+
+Each takes a whole number from 1 to 36500. The days count back from the page's **As of** time, `as_of` in the API. That is when Otherlode worked out the result, which can be a few hours ago when the page comes from a [stored snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots).
+
+## Failure dates
+
+A class that [failed to load](/docs/agent/classes#failed-to-load) or [failed to initialise](/docs/agent/classes#failed-to-initialise) has two dates of its own. Like other dates, they are arrival times, kept for each environment.
+
+| Web app | API | What it is |
+|---|---|---|
+| **Failing since** | `first_failed_at` | When a run first reported that the class failed. |
+| **Last failed** | `last_failed_at` | When a run last reported it. |
+
+`failing_for_days` is the number of whole days from `first_failed_at` to `as_of`. All three are `null` when no environment in scope holds a failure date for the class. That is the case for a class that failed to initialise only because its supertype did.
+
+These dates are a history, and they stay after the problem is fixed. A class is listed as failed to load only while no run in scope has loaded it, and as failed to initialise only while no run in scope has initialised it.
+
+For a dependency with the status **Failed to load**, each reference from a failed class shows that class's first failure date, such as "Failed to load since 22 Sep 2026". The API calls it `failed_since`. A reference from a class that failed to initialise has no date.
+
+## Times that are not arrival times
+
+Two times in the API say when Otherlode did something itself:
+
+- `as_of`, shown as **As of**, is when it worked out the result you're reading.
+- `last_failed_at` in a `202` answer, which you get while a snapshot is being prepared, is when Otherlode last tried to compute that snapshot and failed. It has nothing to do with a class's **Last failed** date, which uses the same field name.
