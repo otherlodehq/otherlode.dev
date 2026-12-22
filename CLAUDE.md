@@ -2,11 +2,8 @@
 
 ## Copy and comments
 
-Run the `unslop` skill over any site copy, comment or doc comment
-before treating it as finished. That means no em dashes and no stock AI
-phrasing, such as "seamless," "robust," "leverage" or "crucial." Site and
-marketing copy follows the `copy-style` skill's `marketing.md`, and docs
-under `src/content/docs/` follow its `docs.md`.
+`unslop` applies to site copy and comments. Site copy, emails and docs also
+keep to the limits in the `copy-style` skill.
 
 - **Code comments are rare.** Write one only for a hard constraint or
   surprising consequence that the code and its tests cannot convey. Keep
