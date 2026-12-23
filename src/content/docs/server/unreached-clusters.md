@@ -32,13 +32,13 @@ Before you delete a cluster, go through [Before you act on a finding](findings#b
 | **reached from hit** | A method that runs refers to this one, and no untaken condition explains why it was never called. | Don't treat it as dead. Read the callers it names. |
 | **callers not recorded** | A Go method that may have a caller the agent didn't record. | See [below](#go-methods-with-callers-not-recorded). |
 
-The agent's docs say more about [each kind](/docs/agent/call-graph#root-kinds) and about [outside callers](/docs/agent/call-graph#outside-callers). For Go, the label is "set in var example.com/demo.handlers", "set in a package variable", "named by //go:linkname" or "in a package with assembly". An outside caller changes only the label, and only a method root has one. The method is still never hit, and it can still be a member of another method's cluster.
+The agent's docs say more about [each kind](/docs/agent/call-graph#root-kinds) and about [outside callers](/docs/agent/call-graph#outside-callers), and [the Go page](/docs/go/call-graph#outside-callers) explains the Go labels: "set in var example.com/demo.handlers", "set in a package variable", "named by //go:linkname" and "in a package with assembly". An outside caller changes only the label, and only a method root has one. The method is still never hit, and it can still be a member of another method's cluster.
 
 ### Go methods with callers not recorded
 
 By default, a Go run doesn't promise that it recorded every call. A never-hit Go method may then have a caller nobody knows about, so Otherlode doesn't put it in a cluster under another root. Each such method is a root of its own, as **callers not recorded**, unless it has an outside caller or is called by code that ran or may have run.
 
-Set `OTHERLODE_CALL_EDGES_RECORDED=true` on every instance of the service to get proper Go clusters. One Go run in scope without it affects every Go method, and so does one [stripped](scope#stripped-runs) run of any kind. JVM methods aren't affected.
+Set [`OTHERLODE_CALL_EDGES_RECORDED=true`](/docs/go/call-graph#marking-call-edges-as-recorded) on every instance of the service to get proper Go clusters. One Go run in scope without it affects every Go method, and so does one [stripped](scope#stripped-runs) run of any kind. JVM methods aren't affected.
 
 ### Test callers
 

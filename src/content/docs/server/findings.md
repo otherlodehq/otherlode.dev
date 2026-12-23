@@ -304,7 +304,7 @@ Go runs need no baseline for this. One that [skipped](/docs/agent/classes#skippe
 
 A Go dependency is a module in the binary's build info. Go links modules rather than loading classes, so a module that only Go runs list is never **Unloaded**, **Stale** or **Resources only**.
 
-A blank import, such as `import _` for a driver, counts as a live reference. The agent sees only references from the packages it instruments, so a module that only another dependency imports reads **Unreferenced**.
+A blank import, such as `import _` for a driver, counts as a live reference. The agent sees only references from the packages it instruments, so a module that only another dependency imports reads **Unreferenced**. See [Go dependencies](/docs/go/dependencies).
 
 ### A listing that has not fully arrived
 
