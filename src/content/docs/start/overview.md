@@ -30,7 +30,7 @@ Each finding names a piece of code and says what Otherlode has not seen happen t
 - **The Java agent** covers Java, Kotlin and Scala. You attach it with the `-javaagent` flag when the JVM starts, and you don't change your code.
 - **The Go agent** goes in when you build. You add one import to your `main` package and [build with `otherlode-go`](/docs/go/build) in place of `go`.
 
-**Otherlode** is hosted. It stores what your agents send, adds it up and works out the findings. You read them in the web app or through the [read API](/docs/server/api).
+**Otherlode** is hosted. It stores what your agents send, adds it up and works out the findings. You read them in the web app, with the [`otherlode` command](/docs/cli/start) or through the [read API](/docs/server/api).
 
 **The collector** is an optional service that you run in your own network, between your agents and Otherlode. With one, your ingest key and the route to the internet stay in one place, and it can blank the string literals in your conditions and switch cases before they leave. [Add a collector](/docs/collector/add) helps you decide whether you need it.
 
