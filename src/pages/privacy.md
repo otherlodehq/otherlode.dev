@@ -48,7 +48,7 @@ don't record them.
 ## Early access requests
 
 The early access form asks for your name, work email, company and
-company size, and, if you choose, your job title, the JVM languages and
+company size, and, if you choose, your job title, the languages and
 frameworks you use, and a message. You need to give the first four for
 us to reply.
 

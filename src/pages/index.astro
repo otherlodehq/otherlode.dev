@@ -131,7 +131,7 @@ const security = [
         </h1>
         <p class="mt-6 max-w-[32rem] text-[1.1875rem] leading-relaxed">
           <strong class="font-bold">Find the code that never runs in production</strong>, across every instance of your
-          Java, Kotlin and Scala services.
+          Java, Kotlin, Scala and Go services.
         </p>
         <div class="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
           <a href={earlyAccessHref} class="button"><StartCursor />Ask for early access</a>
@@ -228,9 +228,9 @@ const security = [
         <div class="flow-zone"><span class="tag">Your network</span></div>
         <div class="flow-node col-start-1">
           <div class="box">
-            <div class="box-bar"><span class="tag">Agent</span><span class="box-meta">In your JVM</span></div>
+            <div class="box-bar"><span class="tag">Agent</span><span class="box-meta">In your service</span></div>
             <p class="px-4 pt-4 pb-5 text-[0.9375rem] sm:px-5">
-              It counts what runs. Attach it with <code class="whitespace-nowrap text-[0.9em]">-javaagent</code>.
+              It counts what runs. Attach it to a JVM with <code class="whitespace-nowrap text-[0.9em]">-javaagent</code>, or build it into a Go app.
             </p>
           </div>
         </div>
@@ -265,7 +265,8 @@ const security = [
       <div class="mt-16 grid grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_1.4fr]">
         <p>
           Download the agent from Maven Central, paste your ingest key at the prompt and start your service with the agent. The{' '}
-          <a href="/docs/start/quickstart" class="underline">quickstart</a> takes you from an ingest key to your first report.
+          <a href="/docs/start/quickstart" class="underline">quickstart</a> takes you from an ingest key to your first report. For Go, see{' '}
+          <a href="/docs/go/build" class="underline">Build your app with the agent</a>.
         </p>
         <figure class="terminal min-w-0">
           <figcaption class="terminal-bar">

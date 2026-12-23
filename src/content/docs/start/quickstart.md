@@ -4,7 +4,9 @@ description: Attach the agent to one service on your machine, send straight to O
 order: 20
 ---
 
-Connect one service on your own machine to Otherlode, and see what it reports before you change a deployment. You create an ingest key, start your service with the agent attached, and then open its first report.
+Connect one Java, Kotlin or Scala service on your own machine to Otherlode, and see what it reports before you change a deployment. You create an ingest key, start your service with the agent attached, and then open its first report.
+
+For a Go service, [create an ingest key](#create-an-ingest-key) here, then follow [Build your app with the agent](/docs/go/build), and come back to [see the service in Otherlode](#see-the-service-in-otherlode).
 
 ## Before you start
 
