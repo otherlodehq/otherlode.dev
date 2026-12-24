@@ -1,10 +1,10 @@
 ---
 title: Audit log
-description: Who signed in to your tenant, who changed its users, keys and settings, and what an operator did to it. Every event, what its details mean, and what is not recorded.
+description: Who signed in to your tenant, who changed its users, keys and settings, who reported a finding as wrong, and what an operator did to it. Every event, what its details mean, and what is not recorded.
 order: 60
 ---
 
-The audit log answers "who did this, and when?" for your tenant. It records sign-ins, every change to users, API keys and settings, and what an operator of the hosted service did.
+The audit log answers "who did this, and when?" for your tenant. It records sign-ins, every change to users, API keys and settings, reports of wrong findings, and what an operator of the hosted service did.
 
 To read it, open the tenant menu in the top bar, choose **Admin**, then **Audit log**. Only an admin can. An API key can't read it. The page lists every event, newest first, and has no filter.
 
@@ -120,13 +120,19 @@ An admin makes these on the **Redaction** page. See [Require redacted payloads](
 
 A fingerprint identifies your collectors' secret without revealing it.
 
+## Reports of wrong findings
+
+| Label | Action | When | Details |
+|---|---|---|---|
+| Finding reported as wrong | `finding.reported` | Someone [reports a finding](findings#report-a-wrong-finding). The target is the service, `name` or `namespace/name`. | `kind`, such as `never_hit_method`, and `environment` when one was picked. The event doesn't name the code. |
+
 ## Operator actions
 
 An operator runs the hosted service. Beyond the events here, an operator can also make most of the changes in the tables above, and then shows as the actor there.
 
 | Label | Action | When | Details |
 |---|---|---|---|
-| Operator read data | `operator.read` | An operator listed your users or keys, counted your billable services, or enforced SSO and was shown the users it locks out. | `subcommand`, the command they ran |
+| Operator read data | `operator.read` | An operator listed your users or keys, counted your billable services, counted your findings that later evidence contradicted or that your users reported as wrong, or enforced SSO and was shown the users it locks out. | `subcommand`, the command they ran |
 | Runs expired | `runs.expired` | The daily job deleted runs older than your [retention period](data-kept#the-retention-period), or replaced test runs, and what was stored with them. The target is "runs not seen in 30 days, or replaced test runs", with your own number. | `retention_days`, then how many went of each: `runs`, `replaced_test_runs`, `instances`, `class_records`, `declared_class_records`, `class_listing_records`, `usage_days` |
 | Instances pruned | `instances.pruned` | An operator deleted runs not seen for some number of days, such as "runs not seen in 90 days". | `older_than_days`, `runs`, `instances` |
 | Service deleted | `service.deleted` | An operator deleted one of your services. The target is `name` or `namespace/name`. | None |

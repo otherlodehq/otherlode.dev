@@ -44,6 +44,8 @@ A branch outcome without a branch key has no such record. Once a production run 
 
 The [Removed](inventory#removed) list has no record either. Otherlode works it out from the runs it still holds, so a row leaves the list when those runs expire.
 
+Otherlode also keeps a list, for each environment, of the methods, keyed branch outcomes, classes, endpoints and dependencies that it had listed as never hit, never loaded or never called and that a production run then used. Each entry holds when the finding was computed, when the evidence arrived and when the agent saw it. An operator counts them to find wrong findings. A finding that left the list with no such use is held for 30 days, in case evidence against it arrives late.
+
 A daily deletion that removes anything records **Runs expired** in your [audit log](audit-log), and a change to the period records **Retention period set**.
 
 ## What an operator removes on request
@@ -108,6 +110,10 @@ For each session, Otherlode stores a hash of the cookie's value, never the value
 While a person picks between tenants at sign-in, Otherlode holds the WorkOS user ID, the email if WorkOS verified it, the tenants on offer and the page to open afterwards. The browser holds only a random token, and Otherlode keeps a hash of it.
 
 For the tenant itself, Otherlode stores the name, the SSO and just-in-time provisioning settings, the link to its WorkOS organization, its verified email domains, and the redaction fingerprint while one is required.
+
+### Reports of wrong findings
+
+A [report of a wrong finding](findings#report-a-wrong-finding) holds the finding, the scope it was read in, the note, the reporter's email and the time. An operator reads it to look into the finding. Deleting the reporter's user doesn't delete it. It goes when an operator deletes the service or the environment it was read in, or your tenant.
 
 ### The audit log
 
