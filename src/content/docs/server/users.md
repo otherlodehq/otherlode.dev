@@ -10,7 +10,7 @@ Nobody can sign in to your tenant until it has a user for them. An admin adds us
 
 | Role | Can do |
 |---|---|
-| Viewer | Read everything the tenant holds, except the admin pages. A viewer changes nothing. |
+| Viewer | Read everything the tenant holds, except the admin pages, and [report a finding as wrong](findings#report-a-wrong-finding). A viewer changes nothing else. |
 | Admin | The same, and manage users, [API keys](api-keys), [single sign-on](sso) and the [redaction requirement](require-redaction), and read the [audit log](audit-log). |
 
 A viewer who opens an admin page sees "Only admins can see this page." An API key has no role and can't do any of the admin's work.

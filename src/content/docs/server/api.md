@@ -8,7 +8,7 @@ The read API gives you what the web app shows, as JSON, so a script, a dashboard
 
 The base URL is `https://app.otherlode.dev/api/v1`. The host `ingest.otherlode.dev` is only for agents and collectors, and answers `404` to every API path.
 
-Admin actions and the [audit log](audit-log) aren't in the read API. They need an admin signed in to the web app, and no key reaches them.
+Admin actions and the [audit log](audit-log) aren't in the read API. They need an admin signed in to the web app, and no key reaches them. Nor are [reports of wrong findings](findings#report-a-wrong-finding), which need someone signed in to the web app.
 
 ## Make a request
 

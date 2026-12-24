@@ -29,6 +29,14 @@ A finding is a piece of your service that Otherlode has not seen in use: a metho
 - **Look at what the overview says is held back**, such as "4 methods, conditions and endpoints without evidence". An empty list can mean that Otherlode couldn't judge the code.
 - **Check for uses that a hit count can't show**, such as reflection, Java serialisation and frameworks that read a method without calling it. The agent's docs have [a list](/docs/agent/call-graph#before-you-delete).
 
+## Report a wrong finding
+
+If code on a finding's list did run, click **Report as wrong** on its row, which is a flag on **Never hit** and **Stale hit**. For an endpoint or a dependency, open the row first. For an optional parameter, set **Status** to **Never supplied** or **Always supplied** first. Say what you saw if you can, then click **Send report**. The finding then reads "Reported as wrong" for everyone in your tenant.
+
+A report tells the people who run Otherlode that the finding needs looking into. It doesn't take the finding off the list or change any count. It belongs to the environment, version and seen-within filter you had picked, and for stale code to the number of days, so the same code can still be reported in another scope.
+
+Anyone signed in to your tenant can send one. See [what a report stores](data-kept#reports-of-wrong-findings).
+
 ## What every finding shares
 
 A finding counts the production runs in [scope](scope), added together. One hit in any of them is enough to keep code off the list. A **full read**, which is one with no version and no seen-within filter, also counts what Otherlode [has on record](scope#what-a-version-or-seen-within-filter-changes) for the environment. Code that ran a year ago is then not "never hit", even though that run has long expired.
