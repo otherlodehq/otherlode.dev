@@ -208,7 +208,7 @@ The rest claim nothing:
 | **Counts behind** | It would be one of the findings, but a run has counts that [haven't all arrived](scope#runs-that-are-not-settled). |
 | **Without evidence** | It would be one of the findings, but no run is [evidence](findings#without-evidence) for the zeros behind it, or a method that references it is generated or an unread shape. |
 | **Stale** | On the startup classpath, and no run in scope loaded a class from it, though an earlier run did. |
-| **Loaded** | Classes were loaded from it, and no run that lists it records references. A dependency that only a [stripped run](how-it-works#a-run-with-dropped-or-unknown-fields-makes-no-claim) loaded, referenced or used reads this way too. |
+| **Loaded** | Classes were loaded from it, and no run that lists it reports what your code references. A dependency that only a [stripped run](how-it-works#a-run-with-dropped-or-unknown-fields-makes-no-claim) loaded, referenced or used reads this way too. |
 | **Resources only** | The jar holds no classes, as with a native library or web assets. |
 
 ### Where your code references it

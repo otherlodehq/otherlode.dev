@@ -64,7 +64,7 @@ An agent sends a batch every 60 seconds by default, so a service can take that l
 1. Sign in at `https://app.otherlode.dev`. The **Services** page opens first.
 2. Look for the service under the `serviceName` you gave the agent. [Inventory](inventory#the-service-list) describes the columns.
 
-Until a service reports, the page says "No service has reported yet." If yours doesn't appear, read the log of whatever sends to Otherlode: the agent's, or the collector's if you run one. [Read what ingest answers](#read-what-ingest-answers) says what each status means, and [Troubleshooting](troubleshooting) goes through the causes by symptom.
+Until a service reports, the page says "No service has reported yet." and links to the [quickstart](/docs/start/quickstart) and, for an admin, to **API keys**. If yours doesn't appear, read the log of whatever sends to Otherlode: the agent's, or the collector's if you run one. [Read what ingest answers](#read-what-ingest-answers) says what each status means, and [Troubleshooting](troubleshooting) goes through the causes by symptom.
 
 ### Test runs do not list a service
 
