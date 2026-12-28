@@ -112,9 +112,9 @@ A page can trail what your agents have sent:
 | Findings | up to about 20 minutes | up to about 6 hours |
 | Counts and dates, such as hit totals and last hits | up to about 2 hours | up to about 6 hours |
 
-Either can trail by more while Otherlode has a backlog.
+In the first 24 hours after Otherlode starts [watching](dates#watched-since) a service, the free plan trails by no more than the other plans. Either can trail by more while Otherlode has a backlog.
 
-Otherlode looks for snapshots to refresh every 5 minutes. It refreshes a service whose findings have changed at most once every 15 minutes, or every 6 hours on the free plan. A change that could take findings away, or release ones that were held back, doesn't wait for that interval on any plan. A new production run, or a run whose counts fall behind, is one. A service with no changes is still refreshed every 2 hours, or every 6 on the free plan.
+Otherlode looks for snapshots to refresh every 5 minutes. It refreshes a service whose findings have changed at most once every 15 minutes, or every 6 hours on the free plan after a service's first 24 hours. A hit on code listed as never hit waits for that interval, so the code can stay on **Never hit** for that long. Some changes don't wait on any plan: a new production run, a run whose counts fall behind, a run that ends or misses three flush intervals, and a complete list of a run's classes. A service with no changes is still refreshed every 2 hours, or every 6 on the free plan.
 
 ### Which scopes have a snapshot
 
