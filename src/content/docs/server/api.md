@@ -413,7 +413,7 @@ Every count behind the overview page, in one object. It takes only the [scope pa
 | `split_available` | `false` when Otherlode couldn't tell unreferenced libraries from unreached ones, usually because a run sent no complete [static baseline](/docs/agent/classes#enable-the-baseline). |
 | `listing_complete` | `false` while some run hasn't sent its whole list of dependencies, so counts can be too low. |
 | `instances_awaiting_listing` | How many instances have such a run. |
-| `references_recorded` | `true` when some run records which classes reference which. |
+| `references_recorded` | `true` when some run reports what your code references. A run that saw none of your classes doesn't. |
 
 A 0 in `unreferenced` or `unreached` means none only when `split_available` and `listing_complete` are both `true`.
 

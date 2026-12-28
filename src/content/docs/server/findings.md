@@ -288,7 +288,7 @@ The other statuses make no claim that the library is unused:
 | Status | What it means |
 |---|---|
 | **Used** | Classes were loaded from it, and your code has a [live reference](#what-makes-a-reference-live) to it. One is enough. |
-| **Loaded** | Classes were loaded from it, but Otherlode can't judge the references. No run that lists it records them, or the only use came from a [stripped run](scope#stripped-runs). |
+| **Loaded** | Classes were loaded from it, but Otherlode can't judge the references. No run that lists it reports them, or the only use came from a [stripped run](scope#stripped-runs). A run that saw none of your classes reports none. For a Java run, check its [`includePackages`](/docs/agent/attach#choose-includepackages). |
 | **Stale** | It is on the classpath, and no run in scope loaded a class from it, but an earlier run did. **Last loaded** says when. Only a full read shows this. |
 | **Resources only** | It has no classes, like a native library or a jar of web assets, so a load count means nothing. |
 | **Failed to load** | It has no live reference, and a class that [failed to load](#dependencies-failed-to-load) refers to it. |
@@ -304,7 +304,7 @@ References in inline methods don't count. **Sites** on a row lists the places in
 
 ### Telling unreferenced from unreached
 
-To say that nothing refers to a library, Otherlode has to see the code that never loaded as well. So every JVM run that lists the library needs a complete [static baseline](/docs/agent/classes#enable-the-baseline) from an agent that also records the references of classes with no code. If one run doesn't have that, the library reads **No live reference**.
+To say that nothing refers to a library, Otherlode has to see the code that never loaded as well. So every JVM run that lists the library needs a complete [static baseline](/docs/agent/classes#enable-the-baseline) from an agent that also records the references of classes with no code. If one run doesn't have that, or has seen none of your classes, the library reads **No live reference**.
 
 Go runs need no baseline for this. One that [skipped](/docs/agent/classes#skipped-classes) a package, type or function can't tell the two apart either.
 
@@ -320,7 +320,7 @@ The agent sends its list of dependencies shortly after startup. Until every run 
 
 You may see two other notes:
 
-- "No in-scope run records references." Only **Unloaded** can be judged, and everything else reads **Loaded**.
+- "No in-scope run reports what your code references." No library can be judged by its references, so one with loaded classes reads **Loaded**, or **Counts behind** while a Go run is still arriving.
 - "Some run that judged a dependency does not record all your code's references." Some libraries read **No live reference** for the reason [above](#telling-unreferenced-from-unreached).
 
 ## Dependencies failed to load

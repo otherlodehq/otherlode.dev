@@ -201,7 +201,7 @@ A service without a namespace is under "not named" when your other services have
 - **If you see services you don't recognise**, their names probably change at each start, for example because they contain a pod name. Give the service a fixed name.
 - **Otherwise** email [support@otherlode.dev](mailto:support@otherlode.dev) to raise the limit or have a service deleted. A service that stops reporting gives up its place after 30 days, if another one is waiting.
 
-You may have come here from one of these lines. The agent and the collector each log theirs at most once an hour for a service, and no setting of theirs changes it:
+You may have come here from a line that starts like one of these. The agent and the collector each repeat theirs about once an hour for a service, and no setting of theirs changes it:
 
 ```text
 otherlode: Otherlode stores this service's payloads but does not track the service, because the tenant's plan tracks no more services
@@ -317,7 +317,7 @@ If it reads **Counts behind** or **Without evidence**, see [the entry on evidenc
 
 "The dependency listing has not fully arrived from 2 instances." An agent sends its list of dependencies shortly after startup, so wait a little. A dependency can be missing until then, or read as unloaded although it was used.
 
-Two other notes can show there: "No in-scope run records references." and "Some run that judged a dependency does not record all your code's references." Both mean that Otherlode can say less about whether your code [references a dependency](findings#a-listing-that-has-not-fully-arrived).
+Two other notes can show there: "No in-scope run reports what your code references." and "Some run that judged a dependency does not record all your code's references." Both mean that Otherlode can say less about whether your code [references a dependency](findings#a-listing-that-has-not-fully-arrived).
 
 ### A finding you did not expect appears on a new service
 
