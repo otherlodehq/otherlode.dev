@@ -44,6 +44,8 @@ The tool and the runtime have to be the same release, or the build fails. As a t
 go install go.otherlode.dev/go/cmd/otherlode-go@v0.1.0
 ```
 
+Do the same if your app has a `vendor` directory. In this release `go tool otherlode-go` [refuses a vendored app](troubleshooting#the-build-fails).
+
 ## Build
 
 Name the packages you want counted, and build:
@@ -59,6 +61,17 @@ Everything after `build` goes to `go build`, so your usual flags work. The excep
 The first build takes longer, because every package is rebuilt. So does the next build after you change the include rules.
 
 If the build fails, look up the message in [Troubleshooting](troubleshooting#the-build-fails).
+
+### Build for another platform
+
+`go tool` builds `otherlode-go` for the platform in `GOOS` and `GOARCH`, so with those set to another platform it can't run here, and fails with `exec format error`. Build the tool for this machine first, without them, then run it with them set:
+
+```bash
+go build -o otherlode-go go.otherlode.dev/go/cmd/otherlode-go
+GOOS=linux GOARCH=arm64 OTHERLODE_INCLUDE_PACKAGES=example.com/shop ./otherlode-go build -o shop .
+```
+
+In a Dockerfile that builds for several platforms, do the same: set `GOOS` and `GOARCH` on the second command only. If your app has a `vendor` directory, get the tool with `go install` as [above](#install-the-build-tool) instead of the first command.
 
 ## Point the agent at Otherlode or a collector
 

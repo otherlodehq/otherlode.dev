@@ -84,7 +84,9 @@ Click your service to open its **Overview**. It says "Computing…" at first, be
 
 Then it lists the findings, each with a count. Good ones to start with are **Never hit**, the methods and condition paths that never ran, **Never called**, the endpoints that received no request, and **Never loaded**, the classes that no process loaded.
 
-The report trails your data, by up to about 20 minutes on the Team and Enterprise plans and about 6 hours on the free plan. A method you ran just now can stay under **Never hit** for that long.
+A dash in place of a count means that Otherlode is still waiting for a run's counts, and so makes no claim yet. It usually clears within a few minutes of the start.
+
+The report trails your data by up to about 20 minutes. On the free plan that holds for a service's first day, and after it the report can trail by about 6 hours. A method you ran just now can stay under **Never hit** for that long.
 
 After a few minutes of use, most of what you see is code that hasn't had its turn yet. [A finding is a lead to check](/docs/start/overview#a-finding-is-a-lead-to-check), and it means more the longer Otherlode has watched the service. Each page of the service shows that time, in amber for the first 30 days.
 
