@@ -80,7 +80,7 @@ java \
 
 `-javaagent` must come before `-jar` or the main class, because the JVM passes everything after those to your application.
 
-Always set `serviceName`. Without it the service arrives as `unknown_service:java`, which takes one of the services that [your plan tracks](/docs/server/scope#your-plan-tracks-a-fixed-number-of-services). So does a misspelled name.
+Set `serviceName` yourself. Without it the agent [looks for a name](configuration#service-name-detection), such as the jar's, and sends `unknown_service:java` when it finds none. Each new name, a misspelled one included, takes one of the services that [your plan tracks](/docs/server/scope#your-plan-tracks-a-fixed-number-of-services).
 
 You can also set each option as a system property or an environment variable, such as `OTHERLODE_INCLUDE_PACKAGES`. If an option is set in more than one place, the flag wins, then the system property, then the environment variable. An option's value can't contain a comma in the flag, so set a value that needs one in either of the other ways. [Configuration options](configuration) lists every option with its names.
 
@@ -139,6 +139,8 @@ Then set the options as environment variables, which a deployment can change wit
 
 ```yaml
 env:
+  - name: OTHERLODE_SERVICE_NAME
+    value: shop
   - name: OTHERLODE_INCLUDE_PACKAGES
     value: com.acme.shop
   - name: OTHERLODE_EXPORT_URL
