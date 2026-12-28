@@ -45,7 +45,7 @@ Test runs never count. [Stripped runs](scope#stripped-runs) support no finding, 
 
 Otherlode makes no claim about code in the states below. An endpoint or a dependency shows **Counts behind** or **Without evidence** as its status. A method or condition is left off the finding's list, and the overview counts it, such as "3 methods and conditions with counts behind".
 
-**Counts behind.** A run that knows the code still has counts on the way, and one of them could be a hit. The claim returns once the run has [settled](scope#runs-that-are-not-settled), usually within a flush or two of its start. A run that [lost its history](scope#runs-that-lost-their-history) holds claims back for longer.
+**Counts behind.** A run that knows the code still has counts on the way, and one of them could be a hit. The claim returns once the run has [settled](scope#runs-that-are-not-settled), usually within a flush or two of its start. A run that [lost its history](scope#runs-that-lost-their-history) holds claims back for longer. When every claim of a finding is held back this way, its count is a dash with the reason in its tooltip, and its page gives the reason in place of the empty list.
 
 **Without evidence.** No run could have shown a hit for the code. See [below](#without-evidence).
 
@@ -76,7 +76,7 @@ On a full read, a skip counts for as long as the environment exists, even after 
 
 ### Counts in the panel
 
-Most counts in the panel, and the pages behind them, come from a [stored snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots). It can trail your data by about 20 minutes, or about 6 hours on the free plan. A count is missing while Otherlode is still computing it.
+Most counts in the panel, and the pages behind them, come from a [stored snapshot](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots). It can trail your data by about 20 minutes, or about 6 hours on the free plan once Otherlode has [watched](dates#watched-since) the service for a day. A count is missing while Otherlode is still computing it.
 
 - **Failed to load**, **Failed to initialise** and the two failed-dependency items appear only when there is something in them.
 - A `~` after a count means some instance hasn't sent its whole [dependency listing](#a-listing-that-has-not-fully-arrived), so the count may change.

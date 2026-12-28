@@ -148,7 +148,7 @@ Every route of a service except `/instances` reads a snapshot when the request h
 - an `environment` and no `version`
 - an `environment` and one of its 3 newest versions, by when the version's latest production run there started
 
-On the Team and Enterprise plans, the findings in a snapshot trail your data by up to about 20 minutes, and counts and dates such as `hits_total` and `last_hit_at` by up to about 2 hours. On the free plan, both trail by up to about 6 hours. They can trail by more when Otherlode has a backlog. [How findings are judged](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots) says what starts a refresh.
+On the Team and Enterprise plans, the findings in a snapshot trail your data by up to about 20 minutes, and counts and dates such as `hits_total` and `last_hit_at` by up to about 2 hours. On the free plan, both trail by up to about 6 hours, except in a service's [first 24 hours](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots), when it trails as on the other plans. They can trail by more when Otherlode has a backlog. [How findings are judged](how-it-works#the-report-and-finding-pages-are-read-from-stored-snapshots) says what starts a refresh.
 
 ### When a snapshot is not ready
 
@@ -324,22 +324,23 @@ Lists every service a production run has reported, ordered by namespace and then
   "status": "ready",
   "as_of": "2026-10-06T14:00:12Z",
   "platforms": ["jvm"],
-  "methods": {"never_hit": 41},
-  "branch_sites": {"with_never_hit_outcome": 17},
-  "classes": {"never_loaded": 6},
-  "endpoints": {"never_called": 3},
+  "methods": {"never_hit": 41, "counts_behind": 0},
+  "branch_sites": {"with_never_hit_outcome": 17, "counts_behind": 0},
+  "classes": {"never_loaded": 6, "counts_behind": 0},
+  "endpoints": {"never_called": 3, "counts_behind": 0},
   "dependencies": {
     "unloaded": 2,
     "unreferenced": 1,
     "unreached": 0,
     "no_live_reference": 4,
+    "counts_behind": 0,
     "listing_complete": true,
     "instances_awaiting_listing": 0
   }
 }
 ```
 
-Each count means what it means in the [report](#get-servicesservicereport). Look at `status` first:
+Each count means what it means in the [report](#get-servicesservicereport). A zero finding beside a `counts_behind` above zero may not stay zero: that much code is [waiting for a run's counts](findings#what-every-finding-shares). Look at `status` first:
 
 | `status` | Meaning |
 |---|---|
@@ -388,6 +389,7 @@ Every count behind the overview page, in one object. It takes only the [scope pa
 | `failed_to_initialize` | Classes that failed to initialise. They did load, so they are in `declared` and `loaded`, and in no class finding. |
 | `all_inline_or_generated` | Classes with nothing in them that can be judged. |
 | `unreported` | Classes that the agent found loaded and reported in no other way. They count as loaded. |
+| `counts_behind` | Classes in a complete baseline that no run loaded, but that a run in scope [may still turn out to have loaded](findings#never-loaded). They are in none of the other counts. |
 | `skipped` | Classes the agent [skipped](/docs/agent/classes#skipped-classes), so nothing that rests on missing hits is claimed about them. On a full read this includes classes a deleted run skipped. A Go run can skip a whole package, which counts every type and file in it. |
 
 **`endpoints`**
