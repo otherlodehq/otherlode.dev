@@ -50,7 +50,7 @@ java \
 
 Change these to suit your service:
 
-- `serviceName` is the name you want to see in Otherlode.
+- `serviceName` is the name you want to see in Otherlode. Each new name is a new service, and the free plan [tracks 2](/docs/server/scope#your-plan-tracks-a-fixed-number-of-services), so check the spelling. A name you already use joins that service.
 - `includePackages` is your own code's package. To give more than one, separate them with a semicolon and put the whole `-javaagent` flag in quotes, as in `"-javaagent:...,includePackages=com.acme.shop;com.acme.billing,..."`.
 - `environment` is a name for where the service runs.
 
