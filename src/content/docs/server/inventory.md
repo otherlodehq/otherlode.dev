@@ -43,9 +43,9 @@ A **Name not set** badge marks a service whose name starts with `unknown_service
 
 The side panel of every service page lists the seven Inventory pages with a count beside each: [Instances](#instances), [Classes](#classes), [Endpoints](#endpoints), [Dependencies](#dependencies), [Absent references](#absent-references), [Unclassified](#unclassified-classes) and [Removed](#removed). The links keep your scope.
 
-### The class prefix filter
+### The class filter
 
-Classes, Endpoints, Unclassified classes and Removed have a **Class prefix** box. It keeps the rows whose JVM class name starts with the text, such as `com.acme.shop.`, whatever label the row shows. On Endpoints it matches the handler's class, so an endpoint with no known handler never matches. On Removed it hides every endpoint and dependency.
+Classes, Endpoints, Unclassified classes and Removed have a **Class** box. It keeps the rows whose full class name contains the text, in any letter case, so `cart`, `Cart` and `com.acme.shop.` all find `com.acme.shop.CartService`. For a nested class, `Outer.Inner` and `Outer$Inner` both work. On Endpoints it matches the handler's class, so an endpoint with no known handler never matches. On Removed it hides every endpoint and dependency.
 
 ## Instances
 
@@ -129,7 +129,7 @@ Each endpoint has one status:
 
 A recent call wins: an endpoint called within **Stale after (days)** reads **Live**, even when a module was off or counts are behind.
 
-The page has three filters besides **Class prefix**: **Status**, **Stale after (days)**, which defaults to 30 and counts back from **As of**, and **Framework**, which needs the framework's exact name.
+The page has three filters besides **Class**: **Status**, **Stale after (days)**, which defaults to 30 and counts back from **As of**, and **Framework**, which needs the framework's exact name.
 
 ### Modules that are switched off
 
@@ -187,6 +187,12 @@ The Dependencies page lists each library that a run in scope found, grouped by s
 | **Sites** | The number of places in your code that reference the dependency. A dash for a status that doesn't rest on references. |
 
 A Go module shows a dash for the loaded columns, since Go doesn't load classes.
+
+### When the page lists no dependency
+
+The usual reason is that the service ships as one shaded jar. Your own classes are in that jar, so the agent treats all of it as your code, and the libraries inside it aren't dependencies. The agent logs a line that ends with "its 212 classes outside the include rules are not reported as a dependency". To see dependencies, run the service with its libraries as separate jars, or as a Spring Boot jar, which keeps them whole inside it.
+
+Otherwise the service may have no libraries, or the agent may not have [listed them yet](/docs/agent/dependencies#when-a-dependency-is-listed).
 
 ### Dependency statuses
 

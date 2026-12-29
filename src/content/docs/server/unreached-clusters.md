@@ -10,7 +10,7 @@ The **Unreached clusters** page lists the groups. The code path graph on a servi
 
 ## Read a cluster
 
-**Root** is where to start: the method, condition path or class to look at first. [Root kinds](#root-kinds) says how strong the case is for each. If the root names the methods it is "called from", those callers do run.
+**Root** is where to start: the method, condition path or class to look at first. [Root kinds](#root-kinds) says how strong the case is for each. If the root names the methods it is "reached from", those methods do run. They call it, or they create something it belongs to: in Go, a method can be reached from a function that only turns its type into an interface value.
 
 **Members** counts the methods in the cluster, including the root when it is a method. **Never loaded** counts the classes in it that never loaded. **Routes** lists the endpoints that the root handles.
 
@@ -29,7 +29,7 @@ Before you delete a cluster, go through [Before you act on a finding](findings#b
 | **called from outside scope** | Nothing in scope calls the method, but a framework or library may. The label says why, such as "annotated @EventListener". | Find out whether anything still triggers it. |
 | **branch never taken** | One path of a condition never ran, in a method that did run. | Delete that side of the condition. |
 | **class never loaded**, **class never initialised**, **class never instantiated** | The class has [that finding](findings#never-loaded). | Decide about the class as a whole. |
-| **reached from hit** | A method that runs refers to this one, and no untaken condition explains why it was never called. | Don't treat it as dead. Read the callers it names. |
+| **reached from hit** | A method that runs refers to this one, and no untaken condition explains why it was never called. | Don't treat it as dead. Read the methods it names. |
 | **callers not recorded** | A Go method that may have a caller the agent didn't record. | See [below](#go-methods-with-callers-not-recorded). |
 
 The agent's docs say more about [each kind](/docs/agent/call-graph#root-kinds) and about [outside callers](/docs/agent/call-graph#outside-callers), and [the Go page](/docs/go/call-graph#outside-callers) explains the Go labels: "set in var example.com/demo.handlers", "set in a package variable", "named by //go:linkname" and "in a package with assembly". An outside caller changes only the label, and only a method root has one. The method is still never hit, and it can still be a member of another method's cluster.
@@ -50,7 +50,7 @@ A root is **called only by tests** when a test calls it, no production run in sc
 
 ## Filter the clusters
 
-**Class prefix** keeps clusters whose root's class name starts with your text. It doesn't trim the clusters it keeps.
+**Class** keeps clusters whose root's class name contains your text, in any letter case. It doesn't trim the clusters it keeps.
 
 **Known for at least (days)** ignores code that is newer than that, and works the clusters out again without it. So a cluster can shrink, split or change its root, and the page can list fewer clusters than the panel counts. Never-loaded code has no dates, so it always stays in. In the API this is `known_for_days`, and a bad value gets the error "known_for_days must be a whole number from 1 to 36500".
 

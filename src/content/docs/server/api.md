@@ -79,6 +79,7 @@ A request can also answer `202`, which means that Otherlode is [still computing 
 | [`/unclassified`](#get-servicesserviceunclassified) | Classes that a scan found and the agent couldn't read or probe. |
 | [`/removed`](#get-servicesserviceremoved) | Code that your latest deploys no longer contain. |
 | [`/call-edges`](#get-servicesservicecall-edges), [`/class-call-edges`](#get-servicesserviceclass-call-edges), [`/method-call-edges`](#get-servicesservicemethod-call-edges) | The call graph, whole or around one class or method. |
+| [`/hit-elsewhere`](#get-servicesservicehit-elsewhere) | Your other services that ran a method of the same name. |
 | [`/graph-roots`](#get-servicesservicegraph-roots), [`/graph-closure`](#get-servicesservicegraph-closure) | The entries into your code, and what each one leads to. |
 
 ## Name a service in the path
@@ -100,7 +101,7 @@ A route ignores a parameter it doesn't take, so check the spelling when a filter
 
 ### Scope parameters
 
-Every route of a service takes these three. They choose the runs the answer covers, and [Scope and environments](scope) explains the choice.
+Every route of a service except `/hit-elsewhere` takes these three. They choose the runs the answer covers, and [Scope and environments](scope) explains the choice.
 
 | Parameter | What it keeps |
 |---|---|
@@ -130,6 +131,7 @@ Otherlode can replace the stored result while you page, and then the pages don't
 | Parameter | Routes | What it keeps |
 |---|---|---|
 | `class_prefix` | Every list route of a service except `/instances`, `/dependencies`, `/absent-references`, `/class-call-edges`, `/method-call-edges`, `/graph-roots` and `/graph-closure` | Rows whose class name starts with the prefix. That is the handler's class on `/endpoints`, the root's on `/unreached-clusters` and the caller's on `/call-edges`. On `/removed` it drops every endpoint and dependency. |
+| `class_contains` | The same routes as `class_prefix` | Rows whose class name contains the text, in any letter case. A `$` counts as a dot, in the text and in the name. It matches the same class as `class_prefix`, and a row must pass both when you send both. |
 | `known_for_days` | `/never-hit`, `/never-initialized`, `/never-instantiated`, `/unreached-clusters`, `/dependencies`, `/endpoints` | Code first known at least that many days ago, from 1 to 36500. |
 
 A row with [capped dates](dates#how-a-filter-treats-a-capped-row) stays when its first known date is old enough. Otherwise `known_for_days` leaves it out, and `/never-hit`, `/dependencies` and `/endpoints` count it in `capped_hidden`.
@@ -138,11 +140,11 @@ On `/never-hit` and `/unreached-clusters`, `known_for_days` makes the request a 
 
 ## How fresh an answer is
 
-Most answers come from a stored snapshot, which is fast. The rest are worked out when you ask, which can be slow or fail on a large service. Every route of a service except `/instances` says which it was: `from_snapshot` is `true` or `false`, and `as_of` is when Otherlode read the data. Day filters such as `days` count back from `as_of`.
+Most answers come from a stored snapshot, which is fast. The rest are worked out when you ask, which can be slow or fail on a large service. Every route of a service except `/instances` and `/hit-elsewhere` says which it was: `from_snapshot` is `true` or `false`, and `as_of` is when Otherlode read the data. Day filters such as `days` count back from `as_of`.
 
 ### Routes read from a snapshot
 
-Every route of a service except `/instances` reads a snapshot when the request has no `active_within_days` and names one of these:
+Every route of a service except `/instances` and `/hit-elsewhere` reads a snapshot when the request has no `active_within_days` and names one of these:
 
 - no `environment` and no `version`
 - an `environment` and no `version`
@@ -207,7 +209,7 @@ An error is JSON with one field, `error`. The exceptions are a path that names n
 | Status | `error` | What happened |
 |---|---|---|
 | `400` | Names the parameter and what it takes, such as "limit must be between 1 and 5000", "offset must be 0 or greater", "days must be a whole number from 1 to 36500" or `kind must be "method" or "branch"` | The parameter has a value the route doesn't take. |
-| `400` | "class is required" | A route needs that parameter and it's missing. `/class-call-edges` needs `class`, and `/method-call-edges` also `method_name` and `method_descriptor`. |
+| `400` | "class is required" | A route needs that parameter and it's missing. `/class-call-edges` needs `class`, and `/method-call-edges` and `/hit-elsewhere` also need `method_name` and `method_descriptor`. |
 | `400` | "service must not contain a NUL character", "service must be valid UTF-8" | The named part of the path, or the named parameter, isn't valid text. |
 | `401` | "unauthorized" | There is no `Authorization` header, it isn't `Bearer <key>`, or the key is unknown, revoked or expired. A session cookie doesn't help when the header is there, even an empty one. |
 | `403` | "this route needs a read key" | The key has the `ingest` scope. |
@@ -504,7 +506,7 @@ Methods and conditions that no run in scope ran. What each claim needs is in [Ne
 | `kind` | `method` or `branch` keeps only methods or only conditions. |
 | `routine` | `include` adds [routine outcomes](/docs/agent/methods-and-branches#routine-outcomes), such as a null default that was never null. The default is `exclude`. |
 
-It also takes [`class_prefix` and `known_for_days`](#filters-shared-by-list-routes), and `known_for_days` makes it a live read. For optional parameters, use [`/optional-parameters`](#get-servicesserviceoptional-parameters). `kind=optional_argument` gets a `400` that says so.
+It also takes [`class_prefix`, `class_contains` and `known_for_days`](#filters-shared-by-list-routes), and `known_for_days` makes it a live read. For optional parameters, use [`/optional-parameters`](#get-servicesserviceoptional-parameters). `kind=optional_argument` gets a `400` that says so.
 
 The rows are in `rows`, by class, method and descriptor. A method comes before its conditions. A condition is one row however many outcomes it has, in the shape of a [site row](#site-rows). A method row has these fields, plus the [method naming fields](#method-naming-fields):
 
@@ -531,7 +533,7 @@ Code that ran once, but not in the last `days` days. The rows are like those of 
 | `kind` | As on `/never-hit`. |
 | `order` | `last_hit`, the default, puts the stalest first. `class` uses the order of `/never-hit`. |
 
-It also takes `class_prefix`. A method row adds `first_hit_at`, `last_hit_at` and `hits_total`. On a full read `hits_total` can be 0, when the runs that hit the method have been deleted. The answer repeats the `days` it used. Rows with capped dates are left out and counted in `capped_hidden`.
+It also takes `class_prefix` and `class_contains`. A method row adds `first_hit_at`, `last_hit_at` and `hits_total`. On a full read `hits_total` can be 0, when the runs that hit the method have been deleted. The answer repeats the `days` it used. Rows with capped dates are left out and counted in `capped_hidden`.
 
 ### Site rows
 
@@ -562,7 +564,7 @@ It also has `instances_known`, `inlined_from_class_name`, `routes` and the [meth
 
 ### Class finding routes
 
-Each of these lists classes in `classes`, by class name, and takes `class_prefix`.
+Each of these lists classes in `classes`, by class name, and takes `class_prefix` and `class_contains`.
 
 | Route | What it lists |
 |---|---|
@@ -610,7 +612,7 @@ A row on `/failed-to-initialize` has the fields below. A row on `/failed-to-load
 
 ### `GET /services/{service}/unreached-clusters`
 
-[Unreached clusters](unreached-clusters), largest first. The clusters are in `clusters`, and `limit`, `offset` and `total` count clusters. It takes `class_prefix`, which matches the root's class, and `known_for_days`, which makes it a live read.
+[Unreached clusters](unreached-clusters), largest first. The clusters are in `clusters`, and `limit`, `offset` and `total` count clusters. It takes `class_prefix` and `class_contains`, which match the root's class, and `known_for_days`, which makes it a live read.
 
 | Field | Meaning |
 |---|---|
@@ -661,7 +663,7 @@ Every endpoint, in `endpoints`. A path and a regular expression with the same te
 | `framework` | Keeps one framework module, such as `jdk-httpserver`. |
 | `order` | `route`, the default, sorts by verb, route and template kind. `never_called_first` and `live_first` sort by status. |
 
-It also takes [`class_prefix` and `known_for_days`](#filters-shared-by-list-routes). Page with `order=route`, since a call that arrives can move a row under the other two.
+It also takes [`class_prefix`, `class_contains` and `known_for_days`](#filters-shared-by-list-routes). Page with `order=route`, since a call that arrives can move a row under the other two.
 
 `never_called_first` puts `never-called` first, then `stale`, then `live`, and `live_first` reverses that. The strongest case leads: the longest-known never-called endpoint, the least recently called stale one, the most recently called live one. The statuses that claim nothing come last.
 
@@ -700,7 +702,7 @@ The naming fields of the handler are here too, with `handler_` in front: every [
 
 ### `GET /services/{service}/optional-parameters`
 
-Every optional parameter the agent counts, in `optional_parameters`, by class, method, descriptor and parameter index. `status` can be `all`, the default, `never-supplied` or `always-supplied`, and the route takes `class_prefix`. The conditions on each claim are in [Never supplied](findings#never-supplied).
+Every optional parameter the agent counts, in `optional_parameters`, by class, method, descriptor and parameter index. `status` can be `all`, the default, `never-supplied` or `always-supplied`, and the route takes `class_prefix` and `class_contains`. The conditions on each claim are in [Never supplied](findings#never-supplied).
 
 A row has the [method naming fields](#method-naming-fields), `instances_known`, `first_known_at`, `first_omitted_at` and `last_omitted_at`, and these:
 
@@ -790,7 +792,7 @@ One row for each class with code in scope, in `classes`, by class name.
 | `class` | Keeps the class with exactly this name. |
 | `routed` | `true` keeps classes that handle an endpoint, and `false` the others. |
 
-It also takes `class_prefix`. A row has the [class naming fields](#class-naming-fields) and these:
+It also takes `class_prefix` and `class_contains`. A row has the [class naming fields](#class-naming-fields) and these:
 
 | Field | Meaning |
 |---|---|
@@ -812,7 +814,7 @@ The raw counts behind the findings: every method, branch outcome and optional pa
 | `include_generated` | `true` adds [generated code](/docs/agent/methods-and-branches#generated-methods), which is left out by default. |
 | `include_unread` | `true` adds code with an [unread shape](/docs/agent/methods-and-branches#unread-shapes), which is left out by default. |
 
-It also takes `class_prefix`. The rows are in `probes`, by class, method, descriptor and kind. Every row has `instances_known`, `first_known_at`, `first_hit_at`, `last_hit_at`, `dates_capped`, the [method naming fields](#method-naming-fields), `counts_behind`, `without_evidence`, `recorded_hit`, `generated_by` and `unread_shape`, and these:
+It also takes `class_prefix` and `class_contains`. The rows are in `probes`, by class, method, descriptor and kind. Every row has `instances_known`, `first_known_at`, `first_hit_at`, `last_hit_at`, `dates_capped`, the [method naming fields](#method-naming-fields), `counts_behind`, `without_evidence`, `recorded_hit`, `generated_by` and `unread_shape`, and these:
 
 | Field | Meaning |
 |---|---|
@@ -835,14 +837,14 @@ An `optional_argument` row has `parameter_index`, `parameter_name`, `overridable
 
 ### `GET /services/{service}/unclassified`
 
-Classes that a static scan found and the agent couldn't read or probe, in `classes`, by class name. Nothing is claimed about them. The route takes `class_prefix`. Each row has `class_name`, `reason`, which is the agent's own text, and `bucket`:
+Classes that a static scan found and the agent couldn't read or probe, in `classes`, by class name. Nothing is claimed about them. The route takes `class_prefix` and `class_contains`. Each row has `class_name`, `reason`, which is the agent's own text, and `bucket`:
 
 - `unreadable`: the class file couldn't be read.
 - `unprobed`: the class has nothing to count, such as an interface with only abstract methods.
 
 ### `GET /services/{service}/removed`
 
-Classes, methods, endpoints and dependencies that every live run proves gone, so no finding lists them. [Removed](inventory#removed) says what proves it. Only a full read lists any: with `version` or `active_within_days`, `total` is 0. The route takes `class_prefix`.
+Classes, methods, endpoints and dependencies that every live run proves gone, so no finding lists them. [Removed](inventory#removed) says what proves it. Only a full read lists any: with `version` or `active_within_days`, `total` is 0. The route takes `class_prefix` and `class_contains`.
 
 Each row in `rows` has a `kind` and `stopped_at`, which is when Otherlode last heard from a run that held the thing. The other fields depend on the kind:
 
@@ -869,7 +871,7 @@ On a node, `counts_behind` is also `true` when a [stripped run](scope#stripped-r
 
 ### `GET /services/{service}/call-edges`
 
-Every call Otherlode knows between the methods in scope, in `edges`. It takes `class_prefix`, which matches the caller's class. Two methods can have several rows, such as a call and a creation. See [Call graph](/docs/agent/call-graph).
+Every call Otherlode knows between the methods in scope, in `edges`. It takes `class_prefix` and `class_contains`, which match the caller's class. Two methods can have several rows, such as a call and a creation. See [Call graph](/docs/agent/call-graph).
 
 | Field | Meaning |
 |---|---|
@@ -903,6 +905,24 @@ curl -H "Authorization: Bearer $OTHERLODE_READ_KEY" --get \
   --data-urlencode "method_descriptor=(Lcom/acme/Item;)V" \
   "https://app.otherlode.dev/api/v1/services/checkout/method-call-edges"
 ```
+
+### `GET /services/{service}/hit-elsewhere`
+
+Your tenant's other services that have run a method with this class, name and descriptor, in `services`, by namespace and name. Use it before you delete a never-hit method from a library that several services share. `class`, `method_name` and `method_descriptor` are all required and match exactly.
+
+```bash
+curl -H "Authorization: Bearer $OTHERLODE_READ_KEY" --get \
+  --data-urlencode "class=com.acme.Cart" \
+  --data-urlencode "method_name=add" \
+  --data-urlencode "method_descriptor=(Lcom/acme/Item;)V" \
+  "https://app.otherlode.dev/api/v1/services/checkout/hit-elsewhere"
+```
+
+```json
+{"services":[{"namespace":null,"name":"orders","last_hit_at":"2026-09-24T21:00:00Z"}]}
+```
+
+The route compares names only, so the code can differ between the services. It reads the current data, over every production environment Otherlode watches, and takes no scope or paging parameters. A service that is [not tracked](scope#your-plan-tracks-a-fixed-number-of-services) is left out.
 
 ### `GET /services/{service}/graph-roots`
 

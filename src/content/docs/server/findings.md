@@ -152,6 +152,10 @@ A condition's row names the code that only its untaken path leads to, for exampl
 
 **Graph** opens the method in the [code path graph](unreached-clusters#the-code-path-graph), with its cluster highlighted if it is in one.
 
+### Code that another service runs
+
+A finding is about one service. When two services share a library of yours, a method that only one of them uses is never hit in the other. Open the method in the graph to check: **Hit in** names your tenant's other services that ran a method with the same class, name and parameters, and when each last did. It compares the names, so the two services can have different versions of the code. If there is no such service the line is missing, and if Otherlode can't look them up the line says so. It counts every [watched](scope#a-service-watches-at-most-10-environments) production environment, whatever scope you picked.
+
 ## Never called
 
 An endpoint is never called when a run in scope registered it and no run received a request for it. **Never called** is the [Endpoints](inventory#endpoints) page with **Status** set to that value.
