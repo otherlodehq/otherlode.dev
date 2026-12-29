@@ -58,7 +58,7 @@ The API writes dates in UTC, such as `2026-09-22T23:19:31Z`. Where the web app s
 An item's three dates are **service-wide dates**: each environment of a service has one set, whichever runs and instances they came from. A first date only ever moves earlier, and a last date only ever moves later. Restarts, new instances and payloads sent twice can't disturb them.
 
 - **Filtering by version or seen-within window doesn't change dates.** `version` and `active_within_days` choose which rows you see and what their counts add up to. If you filter to this week's release, a method can still read as known for three years.
-- **Removing old runs doesn't change dates.** They outlive every run and instance, so they stay when runs [expire](data-kept#what-otherlode-deletes-on-a-schedule) or are pruned. They go only when an operator deletes the service or the environment at your request.
+- **Removing old runs doesn't change dates.** They outlive every run and instance, so they stay when runs [expire](data-kept#what-otherlode-deletes-on-a-schedule) or are pruned. They go only when an admin [deletes the service](data-kept#delete-a-service), or an operator deletes the environment at your request.
 - **Test runs and stripped runs don't set dates.** A run is stripped when a collector older than its agent dropped some of its fields and marked it `fields_stripped`, or when it sent fields Otherlode doesn't know. If only such a run hits a method, its last hit stays where it was.
 - **Renaming code starts its dates again.** A method that gets a new name, class or signature is a new method to Otherlode. A branch outcome also starts again when its [branch key](/docs/agent/methods-and-branches#describing-an-outcome) changes, for example because you edited the condition. A dependency keeps its dates when you upgrade it to another version.
 
@@ -68,7 +68,7 @@ Each environment of a service has its own dates. A smoke test that calls a metho
 
 Pick an environment to see its dates. With none picked, you get the earliest first date and the latest last date across all of them, so a call in staging can make an endpoint look live when production never calls it.
 
-An environment that the service has never reported from has no dates, and a read shows none for one past the limit of 10 watched environments.
+A read that names an environment the service has never reported from, or one past the limit of 10 watched environments, gets a `404`.
 
 ## Capped dates
 

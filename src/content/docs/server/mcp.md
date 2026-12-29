@@ -97,6 +97,6 @@ Once connected, a tool call that fails tells the agent the status, the reason an
 |---|---|
 | `202` or `503` | Otherlode is [still computing the result](api#when-a-snapshot-is-not-ready). The agent can try again after the time given. |
 | `400` | An argument was wrong, such as a filter the tool doesn't have. |
-| `404` | No service has that name. A service in a namespace needs its `namespace` too. |
+| `404` | The service, or the environment or version named, doesn't exist or isn't tracked. The reason says which. A service in a namespace needs its `namespace` too. |
 | `422` or `504` | The read was too large or took too long. The reason says what to ask for instead. |
 | `429` | Your tenant is over its [rate limit](api#rate-limit). |

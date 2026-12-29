@@ -17,7 +17,7 @@ A service appears once a production run has reached Otherlode. One that only [te
 | Column | What it shows |
 |---|---|
 | **Service** | The service name, which opens its Overview in the environment you last picked for it in this browser. "Not tracked" means your tenant is past its [service limit](scope#your-plan-tracks-a-fixed-number-of-services). Such a service has no findings and doesn't open. |
-| **Never hit**, **Never called**, **Never loaded**, **Unused dependencies** | The number of findings across every environment, as a link to that finding's page. `–` means there is no count: Otherlode is still computing it or the last refresh failed, which the tooltip says, or no environment is watched. A service with only Go runs has no count for **Never loaded**. |
+| **Never hit**, **Never called**, **Never loaded**, **Unused dependencies** | The number of findings across every environment, as a link to that finding's page. `–` means there is no count: Otherlode is still computing it, the last refresh failed, some counts haven't arrived, or [nothing was judged](troubleshooting#every-finding-shows-a-dash), which the tooltip says. It also means that no environment is watched. A service with only Go runs has no count for **Never loaded**. |
 | **Environments** | The service's watched environments. "2 not tracked" counts those past the [limit of 10](scope#a-service-watches-at-most-10-environments), and its tooltip names them. |
 | **Instances** | The number of instances with a production run, in any environment. |
 | **Last seen** | How long ago a production run last reported, or "never" when all its runs have expired. |
@@ -190,13 +190,13 @@ A Go module shows a dash for the loaded columns, since Go doesn't load classes.
 
 ### Dependency statuses
 
-The first four are the **Unused** group. They and the two failures are findings, and [Unused dependencies](findings#unused-dependencies) says what each needs.
+The first two are the **Unused** group, which the counts include. [Unused dependencies](findings#unused-dependencies) says what each status needs.
 
 | Status | What it means |
 |---|---|
 | **Unloaded** | On the startup classpath, and no run loaded a class from it. |
-| **Unreferenced** | Nothing in your code references it. |
 | **Unreached** | Referenced only from methods never hit or classes never loaded. |
+| **Unreferenced** | Nothing in your code references it. Another library may use it. |
 | **No live reference** | Nothing live references it, and Otherlode can't tell whether anything references it at all. |
 | **Failed to load**, **Failed to initialise** | Only classes that [failed to load](findings#dependencies-failed-to-load) or [failed to initialise](findings#dependencies-failed-to-initialise) reference it. Review it before you remove it. |
 | **Used** | A method with hits or a loaded class references it. |

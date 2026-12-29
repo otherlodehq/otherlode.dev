@@ -108,7 +108,7 @@ Every route of a service takes these three. They choose the runs the answer cove
 | `version` | Runs that reported exactly that version. |
 | `active_within_days` | Runs Otherlode heard from in the last so many days, a whole number from 1 to 36500. |
 
-An empty value is the same as leaving the parameter out, so an unset variable in a script (`environment=`) reads every environment. An environment or version that the service never reported isn't an error. You get `200` with empty lists and zero counts.
+An empty value is the same as leaving the parameter out, so an unset variable in a script (`environment=`) reads every environment. An environment that the service never reported from, or a version that none of its stored runs has, gets a [`404`](#errors).
 
 A **full read** is a request without `version` and `active_within_days`. It also counts the hits, calls and loads of runs that Otherlode has since deleted, and it leaves out code you have [removed](#get-servicesserviceremoved). A request with either parameter answers only for the runs it selects. Decide what to delete from a full read. [Scope](scope#what-a-version-or-seen-within-filter-changes) has the details.
 
@@ -169,7 +169,7 @@ These requests are never read from a snapshot, so Otherlode works them out when 
 - any request with `active_within_days`
 - a `version` with no `environment`, or one that isn't among the environment's 3 newest
 - `/never-hit` and `/unreached-clusters` with `known_for_days`
-- an environment the service doesn't track, or a service or environment that only [test runs](/docs/agent/test-runs) reached
+- a service or environment that only [test runs](/docs/agent/test-runs) reached
 
 Otherlode runs one live read at a time, for all its customers. Those of your tenant, from keys and the web app, wait for each other first, and then for the shared turn. A live read can fail in three ways:
 
@@ -213,6 +213,9 @@ An error is JSON with one field, `error`. The exceptions are a path that names n
 | `403` | "this route needs a read key" | The key has the `ingest` scope. |
 | `404` | "service not found" | Your tenant has no service with that namespace and name, or you encoded a name twice. |
 | `404` | "service not tracked" | The service is past the [number your plan tracks](scope#your-plan-tracks-a-fixed-number-of-services). |
+| `404` | "environment not found" | The service never reported from the `environment` you named, or the environment was deleted. |
+| `404` | "environment not tracked" | The environment is past the [limit of 10](scope#a-service-watches-at-most-10-environments). |
+| `404` | "version not found" | No stored run has the `version` you named. When you named an environment too, no stored run there has it. |
 | `422` | "the call graph of this scope is too large to resolve" | Only the call graph and cluster routes answer this. See [A graph too large](unreached-clusters#a-graph-too-large). |
 | `422` | "the scope is too large to read live" | A [live read](#live-reads) needs too much memory. |
 | `429` | "rate limit exceeded" | You're over the [rate limit](#rate-limit). |
@@ -324,11 +327,12 @@ Lists every service a production run has reported, ordered by namespace and then
   "status": "ready",
   "as_of": "2026-10-06T14:00:12Z",
   "platforms": ["jvm"],
-  "methods": {"never_hit": 41, "counts_behind": 0},
+  "methods": {"known": 912, "never_hit": 41, "counts_behind": 0},
   "branch_sites": {"with_never_hit_outcome": 17, "counts_behind": 0},
-  "classes": {"never_loaded": 6, "counts_behind": 0},
-  "endpoints": {"never_called": 3, "counts_behind": 0},
+  "classes": {"declared": 230, "loaded": 224, "never_loaded": 6, "counts_behind": 0},
+  "endpoints": {"known": 28, "never_called": 3, "counts_behind": 0},
   "dependencies": {
+    "known": 64,
     "unloaded": 2,
     "unreferenced": 1,
     "unreached": 0,
@@ -340,7 +344,7 @@ Lists every service a production run has reported, ordered by namespace and then
 }
 ```
 
-Each count means what it means in the [report](#get-servicesservicereport). A zero finding beside a `counts_behind` above zero may not stay zero: that much code is [waiting for a run's counts](findings#what-every-finding-shares). Look at `status` first:
+Each count means what it means in the [report](#get-servicesservicereport). A zero finding beside a `counts_behind` above zero may not stay zero: that much code is [waiting for a run's counts](findings#what-every-finding-shares). A zero finding with nothing known says nothing about your code, because [Otherlode judged none of it](troubleshooting#every-finding-shows-a-dash). For classes, that means `declared` and `loaded` are both zero. Look at `status` first:
 
 | `status` | Meaning |
 |---|---|
@@ -713,17 +717,17 @@ A row has the [method naming fields](#method-naming-fields), `instances_known`, 
 
 Every library that a run in scope listed, in `dependencies`, in the order of the statuses below and then by `identity_key`.
 
-`status` keeps one status. `unused` keeps the four that say a library shows no live use, and `all` is the default. The route also takes `known_for_days`.
+`status` keeps one status. `unused` keeps the two that say a library was never loaded or that only code that never ran refers to it, and `all` is the default. The route also takes `known_for_days`.
 
 | `status` | In `unused` | Meaning |
 |---|---|---|
 | `unloaded` | Yes | It was on the classpath at startup and no class was ever loaded from it. |
-| `unreferenced` | Yes | A class was loaded, but nothing in your code references it. |
+| `unreferenced` | No | A class was loaded, but nothing in your code references it. Another library may use it. |
 | `unreached` | Yes | Your code references it only from code that never ran. |
-| `no-live-reference` | Yes | One of the last two, without a static baseline to say which. |
+| `no-live-reference` | No | One of the last two, without a static baseline to say which. |
 | `failed-to-load` | No | It has no live reference, and a class that failed to load references it. |
 | `failed-to-initialize` | No | The same, for a class that failed to initialise. |
-| `counts-behind` | No | It would be `stale` or unused, but a run isn't [settled](scope#runs-that-are-not-settled). |
+| `counts-behind` | No | It would be `stale`, unused or `no-live-reference`, but a run isn't [settled](scope#runs-that-are-not-settled). |
 | `without-evidence` | No | It would be `unreached` or `no-live-reference`, but the zero counts [prove nothing](findings#without-evidence). |
 | `stale` | No | No run in scope loaded a class from it, but an earlier run did, at `last_loaded_at`. Only a full read gives this. Any other calls it `unloaded`. |
 | `used` | No | Code that ran references it. |

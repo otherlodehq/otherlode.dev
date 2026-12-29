@@ -48,13 +48,24 @@ Otherlode also keeps a list, for each environment, of the methods, keyed branch 
 
 A daily deletion that removes anything records **Runs expired** in your [audit log](audit-log), and a change to the period records **Retention period set**.
 
+## Delete a service
+
+An admin can delete a service, for example one that reported under a wrong name:
+
+1. Stop the agents that report as the service, or give them the right name and restart them. One that still reports under the old name creates the service again, with fresh dates.
+2. Open the tenant menu in the top bar, choose **Admin**, then **Services**.
+3. Select **Delete** beside the service, check the name in the panel, and select **Delete service**.
+
+This deletes the service with its instances, runs, dates and records in every environment, and it can't be undone. Your other services stay, and so do the service's usage days. The service's place in [your plan](scope#your-plan-tracks-a-fixed-number-of-services) is free at once. The [audit log](audit-log) records who deleted it.
+
+A service that only [test runs](/docs/agent/test-runs) reached isn't on the page. It takes up no place in your plan.
+
 ## What an operator removes on request
 
-An operator is a person who runs the hosted service. To ask for a removal, email [support@otherlode.dev](mailto:support@otherlode.dev). Except for deleting the tenant, which takes the audit log with it, each removal that took anything of yours records an event in your audit log.
+An operator is a person who runs the hosted service. You can [delete a service](#delete-a-service) yourself. To ask for any other removal, email [support@otherlode.dev](mailto:support@otherlode.dev). Except for deleting the tenant, which takes the audit log with it, each removal that took anything of yours records an event in your audit log.
 
 | Removal | What goes | What stays |
 |---|---|---|
-| Delete a service | The service, with its instances, runs, dates and records in every environment. | Every other service, and the service's usage days. |
 | Delete an environment | The environment's runs, dates and records, then every instance left with no run. | The service and its other environments. |
 | Prune old runs | Every run whose latest delta batch is older than the number of days the operator names, then every instance left with no run. A prune covers every tenant at once. | Everything that stays when a run [expires](#the-retention-period). |
 | Delete the tenant | Everything the tenant holds: users, sessions, API keys, reported data, usage days and the audit log. Its sessions end and its keys are revoked first. | Nothing of the tenant. |
