@@ -14,7 +14,7 @@ export const agentRepo = '/source/agent';
 export const collectorRepo = '/source/collector';
 
 /** The agent release the site's examples download. */
-export const agentVersion = '0.1.3';
+export const agentVersion = '0.1.4';
 
 /** The agent jar for `agentVersion` on Maven Central. */
 export const agentJarUrl = `https://repo1.maven.org/maven2/dev/otherlode/otherlode-agent/${agentVersion}/otherlode-agent-${agentVersion}.jar`;
