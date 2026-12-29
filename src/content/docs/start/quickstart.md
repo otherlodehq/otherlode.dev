@@ -66,6 +66,8 @@ The agent logs to stderr, and each message starts with `otherlode:`. A healthy s
 INFO: otherlode: installing endpoint modules: javalin-6, javalin-7, jaxrs, jdk-httpserver, ktor-2, ktor-3, micronaut, micronaut-3, servlet, spring-webflux, spring-webmvc, vertx-web
 ```
 
+If you see no line from the agent at all, the JVM never loaded it. Check that `-javaagent` comes before `-jar`, since the JVM passes anything after `-jar` to your application. See [No line from the agent](/docs/agent/troubleshooting#no-line-from-the-agent).
+
 If you see `includePackages is not set` instead, the option is missing or empty, and the agent has turned itself off. When it can find your main class, the message suggests a package to use. [Choose includePackages](/docs/agent/attach#choose-includepackages) has more on the option.
 
 The JVM may also print `Sharing is only supported for boot loader classes because bootstrap classpath has been appended`. It is harmless, and [The CDS warning](/docs/agent/compatibility#the-cds-warning) explains it.
