@@ -79,7 +79,7 @@ A request can also answer `202`, which means that Otherlode is [still computing 
 | [`/unclassified`](#get-servicesserviceunclassified) | Classes that a scan found and the agent couldn't read or probe. |
 | [`/removed`](#get-servicesserviceremoved) | Code that your latest deploys no longer contain. |
 | [`/call-edges`](#get-servicesservicecall-edges), [`/class-call-edges`](#get-servicesserviceclass-call-edges), [`/method-call-edges`](#get-servicesservicemethod-call-edges) | The call graph, whole or around one class or method. |
-| [`/hit-elsewhere`](#get-servicesservicehit-elsewhere) | Your other services that ran a method of the same name. |
+| [`/hit-elsewhere`](#get-servicesservicehit-elsewhere) | Your other services that ran a method or a class of the same name. |
 | [`/graph-roots`](#get-servicesservicegraph-roots), [`/graph-closure`](#get-servicesservicegraph-closure) | The entries into your code, and what each one leads to. |
 
 ## Name a service in the path
@@ -209,7 +209,7 @@ An error is JSON with one field, `error`. The exceptions are a path that names n
 | Status | `error` | What happened |
 |---|---|---|
 | `400` | Names the parameter and what it takes, such as "limit must be between 1 and 5000", "offset must be 0 or greater", "days must be a whole number from 1 to 36500" or `kind must be "method" or "branch"` | The parameter has a value the route doesn't take. |
-| `400` | "class is required" | A route needs that parameter and it's missing. `/class-call-edges` needs `class`, and `/method-call-edges` and `/hit-elsewhere` also need `method_name` and `method_descriptor`. |
+| `400` | "class is required" | A route needs that parameter and it's missing. `/class-call-edges` and `/hit-elsewhere` need `class`, and `/method-call-edges` also needs `method_name` and `method_descriptor`. `/hit-elsewhere` takes those two together or not at all. |
 | `400` | "service must not contain a NUL character", "service must be valid UTF-8" | The named part of the path, or the named parameter, isn't valid text. |
 | `401` | "unauthorized" | There is no `Authorization` header, it isn't `Bearer <key>`, or the key is unknown, revoked or expired. A session cookie doesn't help when the header is there, even an empty one. |
 | `403` | "this route needs a read key" | The key has the `ingest` scope. |
@@ -535,6 +535,17 @@ Code that ran once, but not in the last `days` days. The rows are like those of 
 
 It also takes `class_prefix` and `class_contains`. A method row adds `first_hit_at`, `last_hit_at` and `hits_total`. On a full read `hits_total` can be 0, when the runs that hit the method have been deleted. The answer repeats the `days` it used. Rows with capped dates are left out and counted in `capped_hidden`.
 
+### Code the finding holds back
+
+`/never-hit`, `/never-loaded`, `/endpoints` and `/dependencies` answer `held_back`, so that you can tell a short list from one that is still filling up:
+
+| Field | What it counts |
+|---|---|
+| `counts_behind` | Code with no hits that a run which isn't [settled](scope#runs-that-are-not-settled) knows. |
+| `without_evidence` | Other code with no hits and [no claim](#when-zero-hits-is-not-a-finding). `null` on `/never-loaded`, which has no such count. |
+
+Both cover the whole scope, whatever the class, status or framework filter, and equal the counts in the [report](#get-servicesservicereport). On `/never-hit`, `kind` narrows them to methods or conditions. `held_back` is `null` when `from_snapshot` is `false`, so read the report then. `/endpoints` and `/dependencies` also list that code as rows with a status of their own, unless you filter by `status`.
+
 ### Site rows
 
 A site is one condition: a conditional jump or a switch. Its row lists every outcome of the site, and `in_finding` marks the ones that put it on the list. `/never-hit` and `/stale-hit` return site rows, and so does an [`untaken_outcome`](#get-servicesserviceunreached-clusters) cluster.
@@ -623,7 +634,7 @@ A row on `/failed-to-initialize` has the fields below. A row on `/failed-to-load
 | `never_loaded_classes` | How many of the cluster's classes only a complete static baseline knows. |
 | `test_callers` | Calls from your tests into the cluster. `caller` names the test method and its `line`, and `callee` is a [graph node](#graph-nodes). |
 | `test_callers_total` | How many there are. |
-| `test_only_unconfirmed` | `true` when a test calls an `uncalled` root and no complete static baseline is in scope, so a caller in production that never loaded can't be ruled out. |
+| `test_only_unconfirmed` | `true` when a test calls an `uncalled` root and no run in scope has a [complete list of its classes](unreached-clusters#test-callers), so a caller in production that never loaded can't be ruled out. |
 
 `members` and `test_callers` hold at most 200 entries each. The totals are always the full number.
 
@@ -908,7 +919,7 @@ curl -H "Authorization: Bearer $OTHERLODE_READ_KEY" --get \
 
 ### `GET /services/{service}/hit-elsewhere`
 
-Your tenant's other services that have run a method with this class, name and descriptor, in `services`, by namespace and name. Use it before you delete a never-hit method from a library that several services share. `class`, `method_name` and `method_descriptor` are all required and match exactly.
+Your tenant's other services that have run a method with this class, name and descriptor, in `services`, by namespace and name. Use it before you delete a never-hit method from a library that several services share. `class` is required, and all three match exactly. Send `class` alone to ask about any method of the class, as for one that [never loaded](#class-finding-routes).
 
 ```bash
 curl -H "Authorization: Bearer $OTHERLODE_READ_KEY" --get \

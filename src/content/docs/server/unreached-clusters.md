@@ -16,6 +16,8 @@ The **Unreached clusters** page lists the groups. The code path graph on a servi
 
 Open a row to see everything in the cluster. A class that the cluster holds completely is listed once, such as "LegacyRates, never loaded, 1 method", in place of its methods. Below that are the [tests](#test-callers) that call the cluster, since you would delete those too. A row shows up to 200 methods, 200 whole classes and 200 test calls, and **Members** always gives the full count.
 
+**Root hit in** names your other services that ran the root, when [two services share the code](findings#code-that-another-service-runs). It doesn't check the other members, so open each one you doubt in the graph.
+
 Static initialisers aren't listed as members, and neither is the constructor of a class that nothing constructed, such as the private constructor of a utility class.
 
 Before you delete a cluster, go through [Before you act on a finding](findings#before-you-act-on-a-finding).
@@ -44,9 +46,11 @@ Set [`OTHERLODE_CALL_EDGES_RECORDED=true`](/docs/go/call-graph#marking-call-edge
 
 If you send Otherlode your [test runs](/docs/agent/test-runs), a cluster names the tests that call it, such as `PayTest.refunds (line 31)` or, for Go, `TestPlace (line 12)`. Test runs never make code count as used, and they don't change which methods are in a cluster. They come from all of the service's test runs, whatever the scope. If **Test runs** in the evidence list reads "none", no tests are shown.
 
-A test class is one that no production run has ever loaded or reported, in any environment, tracked or not. A caller in any other class isn't shown as a test.
+A test class is one that no production run has ever loaded or reported, or named in its [class listing](/docs/agent/classes#the-class-listing), in any environment, tracked or not. A caller in any other class isn't shown as a test.
 
-A root is **called only by tests** when a test calls it, no production run in scope does, it has no outside caller, and at least one run in scope sent a complete [static baseline](/docs/agent/classes#enable-the-baseline). Without a baseline, a class that never loaded could be calling it too. The root then stays **uncalled**, and the row says "Tests call it. No run in scope has a complete static baseline, so a class that never loaded is not checked."
+A root is **called only by tests** when a test calls it, no production run in scope does, it has no outside caller, and Otherlode has read all of the production code in scope. Otherwise a class that never loaded could be calling it too. The root then stays **uncalled**, and the row says "Tests call it. No run in scope has a complete list of its classes, so a caller that never loaded is not checked."
+
+For Java, a complete list means that at least one run in scope sent a complete [static baseline](/docs/agent/classes#enable-the-baseline), and that no run in scope has a class listing with a class that its own baseline lacks. A run without a baseline is checked against the baselines of the others. Agents up to 0.1.3 leave the jars inside a Spring Boot jar out of the baseline, so an application with modules packed that way needs a later agent. A Go agent records the calls of every package it instruments, including code that never ran, so a scope with only Go runs needs no baseline. One settled run in scope that [recorded its calls](#go-methods-with-callers-not-recorded) and skipped no class is enough.
 
 ## Filter the clusters
 

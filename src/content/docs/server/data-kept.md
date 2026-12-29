@@ -56,7 +56,7 @@ An admin can delete a service, for example one that reported under a wrong name:
 2. Open the tenant menu in the top bar, choose **Admin**, then **Services**.
 3. Select **Delete** beside the service, check the name in the panel, and select **Delete service**.
 
-This deletes the service with its instances, runs, dates and records in every environment, and it can't be undone. Your other services stay, and so do the service's usage days. The service's place in [your plan](scope#your-plan-tracks-a-fixed-number-of-services) is free at once. The [audit log](audit-log) records who deleted it.
+This deletes the service with its instances, runs, dates and records in every environment, and it can't be undone. Your other services stay, and so do the service's usage days. The service's place in [your plan](scope#your-plan-tracks-a-fixed-number-of-services) is free at once. If services are waiting, the one whose first production run came earliest gets the place the next time an untracked service sends a production run. The [audit log](audit-log) records who deleted it.
 
 A service that only [test runs](/docs/agent/test-runs) reached isn't on the page. It takes up no place in your plan.
 
