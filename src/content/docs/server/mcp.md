@@ -79,7 +79,7 @@ Each tool matches one route of the read API, and takes that route's parameters. 
 | Which classes are broken or couldn't be read? They aren't dead code. | `list_failed_to_load`, `list_failed_to_initialize`, `list_absent_references`, `list_unclassified` |
 | What did production run, and what have deploys removed? | `list_probes`, `list_classes`, `list_removed` |
 | What calls what? | `list_call_edges`, `list_class_call_edges`, `list_method_call_edges`, `list_graph_roots`, `get_graph_closure` |
-| Does another service run this method? | `list_hit_elsewhere` |
+| Does another service run this method or class? | `list_hit_elsewhere` |
 
 Most lists return 50 rows unless the agent asks for more, up to 500 at a time. Tool calls count towards your tenant's [rate limit](api#rate-limit), together with every other read by API key.
 

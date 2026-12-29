@@ -43,7 +43,7 @@ A finding counts the production runs in [scope](scope), added together. One hit 
 
 Test runs never count. [Stripped runs](scope#stripped-runs) support no finding, but nothing they used is listed as unused or stale.
 
-Otherlode makes no claim about code in the states below. An endpoint or a dependency shows **Counts behind** or **Without evidence** as its status. A method or condition is left off the finding's list, and the overview counts it, such as "3 methods and conditions with counts behind".
+Otherlode makes no claim about code in the states below. An endpoint or a dependency shows **Counts behind** or **Without evidence** as its status. A method or condition is left off the finding's list, and the overview counts it, such as "3 methods and conditions with counts behind". The finding's page says so too, in a line such as "Not listed in this scope: 3 methods and conditions with counts behind", which counts the whole scope whatever you filter by.
 
 **Counts behind.** A run that knows the code still has counts on the way, and one of them could be a hit. The claim returns once the run has [settled](scope#runs-that-are-not-settled), usually within a flush or two of its start. A run that [lost its history](scope#runs-that-lost-their-history) holds claims back for longer. When every claim of a finding is held back this way, its count is a dash with the reason in its tooltip, and its page gives the reason in place of the empty list.
 
@@ -154,7 +154,7 @@ A condition's row names the code that only its untaken path leads to, for exampl
 
 ### Code that another service runs
 
-A finding is about one service. When two services share a library of yours, a method that only one of them uses is never hit in the other. Open the method in the graph to check: **Hit in** names your tenant's other services that ran a method with the same class, name and parameters, and when each last did. It compares the names, so the two services can have different versions of the code. If there is no such service the line is missing, and if Otherlode can't look them up the line says so. It counts every [watched](scope#a-service-watches-at-most-10-environments) production environment, whatever scope you picked.
+A finding is about one service. When two services share a library of yours, a method that only one of them uses is never hit in the other. Open the method in the graph to check: **Hit in** names your tenant's other services that ran a method with the same class, name and parameters, and when each last did. It compares the names, so the two services can have different versions of the code. If there is no such service the line is missing, and if Otherlode can't look them up the line says so. The page of a class with a finding, such as one that never loaded, has the same line for a hit of any method of the class, and an open row on [Unreached clusters](unreached-clusters#read-a-cluster) has it for the cluster's root. The line counts every [watched](scope#a-service-watches-at-most-10-environments) production environment, whatever scope you picked.
 
 ## Never called
 
