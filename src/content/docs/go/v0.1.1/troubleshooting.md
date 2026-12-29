@@ -173,7 +173,7 @@ When a report can't be sent, the agent prints a warning, keeps counting and trie
 otherlode: warning: manifest export failed, will retry next flush: sending to http://localhost:1/v1/otherlode/manifest failed: Post "http://localhost:1/v1/otherlode/manifest": dial tcp 127.0.0.1:1: connect: connection refused
 ```
 
-**The receiver refused.** With `401` or `403`, the token is missing or wrong. With `3xx`, the URL redirects, which the agent doesn't follow. With `408`, `429` or `5xx`, the agent has already tried up to five times.
+**The receiver refused.** With `401`, the token is missing or wrong. With `403`, the token is a read key, or your organisation accepts only redacted reports: create an [ingest key](/docs/server/api-keys), or send through a [collector that redacts](/docs/server/require-redaction). If you send through a collector and its token is right, Otherlode refused the collector: look for `sink refused` in the [collector's log](/docs/collector/troubleshooting). With `3xx`, the URL redirects, which the agent doesn't follow. With `408`, `429` or `5xx`, the agent has already tried up to five times.
 
 ```text
 otherlode: warning: manifest export failed, will retry next flush: unexpected status 401 from https://ingest.otherlode.dev/v1/otherlode/manifest
