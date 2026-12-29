@@ -32,7 +32,7 @@ https://app.otherlode.dev/services/orders?environment=prod&version=2.4.1&active_
 
 The address holds the whole scope, so a colleague who opens your link sees what you see. The web app ignores an `active_within_days` that isn't a whole number from 1 to 36500.
 
-If the picker shows "(unknown)" after a name, such as `staging (unknown)`, the service has no such environment. It may be misspelled in the address, or deleted. "(not tracked)" means the environment exists but is [past the limit](#a-service-watches-at-most-10-environments). In both cases every list on the page is empty, which says nothing about your code.
+If the picker shows "(unknown)" after a name, such as `staging (unknown)`, the service has no such environment. It may be misspelled in the address, or deleted. "(not tracked)" means the environment exists but is [past the limit](#a-service-watches-at-most-10-environments). In both cases the page shows an error in place of its list.
 
 ### In the read API
 
@@ -42,7 +42,7 @@ Every per-service route takes the three parameters:
 GET https://app.otherlode.dev/api/v1/services/orders/instances?environment=prod&version=2.4.1&active_within_days=7
 ```
 
-A bad window gets a `400` with the message "active_within_days must be a whole number from 1 to 36500". An environment the service doesn't have gets no error, only empty results, so check the spelling when a route returns nothing. See the [Read API](api) for each route's other parameters.
+A bad window gets a `400` with the message "active_within_days must be a whole number from 1 to 36500". An environment or a version the service doesn't have gets a `404` with "environment not found" or "version not found". See the [Read API](api) for each route's other parameters.
 
 ## What a version or seen-within filter changes
 
@@ -124,7 +124,7 @@ A run that names no environment goes in an environment of its own, shown as "not
 
 ## A service watches at most 10 environments
 
-Otherlode watches the first 10 environments that a service's production runs report from. Test runs don't use up the 10. It stores the runs of any further environment but doesn't track them: no finding or count includes them, and a read that names the environment is empty.
+Otherlode watches the first 10 environments that a service's production runs report from. Test runs don't use up the 10. It stores the runs of any further environment but doesn't track them: no finding or count includes them, and a read that names the environment gets a `404` with "environment not tracked".
 
 You can tell in three places:
 
@@ -146,7 +146,7 @@ It stores the runs of a service over the limit but doesn't track the service, so
 
 An agent that builds its service name from a pod name creates a service at every restart and uses up the places. Give it a fixed service name.
 
-To change your plan, have a service deleted or ask for a higher limit, email [support@otherlode.dev](mailto:support@otherlode.dev). The change applies at once.
+To free a place, an admin can [delete a service](data-kept#delete-a-service). To change your plan or ask for a higher limit, email [support@otherlode.dev](mailto:support@otherlode.dev). Each applies at once.
 
 ### Which services are tracked
 

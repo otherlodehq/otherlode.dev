@@ -135,7 +135,7 @@ An operator runs the hosted service. Beyond the events here, an operator can als
 | Operator read data | `operator.read` | An operator listed your users or keys, counted your billable services, counted your findings that later evidence contradicted or that your users reported as wrong, or enforced SSO and was shown the users it locks out. | `subcommand`, the command they ran |
 | Runs expired | `runs.expired` | The daily job deleted runs older than your [retention period](data-kept#the-retention-period), or replaced test runs, and what was stored with them. The target is "runs not seen in 30 days, or replaced test runs", with your own number. | `retention_days`, then how many went of each: `runs`, `replaced_test_runs`, `instances`, `class_records`, `declared_class_records`, `class_listing_records`, `usage_days` |
 | Instances pruned | `instances.pruned` | An operator deleted runs not seen for some number of days, such as "runs not seen in 90 days". | `older_than_days`, `runs`, `instances` |
-| Service deleted | `service.deleted` | An operator deleted one of your services. The target is `name` or `namespace/name`. | None |
+| Service deleted | `service.deleted` | An admin or an operator deleted one of your services. The target is `name` or `namespace/name`. | None |
 | Environment deleted | `environment.deleted` | An operator deleted one environment of a service. The target names both. | `runs`, `instances` |
 | Plan set | `tenant.plan_set` | Your plan changed. | `from → to` |
 | Add-on set | `tenant.addon_set` | Single sign-on or directory sync was turned on or off as an add-on. | `addon`, `from → to`, and `reason: sso_off` when directory sync went because single sign-on did |

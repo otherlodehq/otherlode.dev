@@ -18,7 +18,7 @@ A finding is a piece of your service that Otherlode has not seen in use: a metho
 | [Never instantiated](#never-instantiated) | The class loaded, but nothing created an instance. | `never-instantiated` |
 | [Unreached clusters](#unreached-clusters) | A group of never-hit methods that all go if you delete one root. | `unreached-clusters` |
 | [Stale](#stale) | The code ran once, then stopped. | `stale-hit` |
-| [Unused dependencies](#unused-dependencies) | A library shows no live use. | `dependencies?status=unused` |
+| [Unused dependencies](#unused-dependencies) | A library was never loaded, or only code that never ran refers to it. | `dependencies?status=unused` |
 
 [Not seen in production](#not-seen-in-production) puts the strongest of these on one page, and is a good place to start.
 
@@ -272,16 +272,23 @@ It leaves out:
 
 ## Unused dependencies
 
-A dependency is one library, whatever its versions, merged across your instances. Each has one status, and four of them count as unused. **Unused dependencies** is the **Dependencies** page with **Status** set to **Unused**, which shows those four:
+A dependency is one library, whatever its versions, merged across your instances. Each has one status, and two of them count as unused. **Unused dependencies** is the **Dependencies** page with **Status** set to **Unused**, which shows those two:
 
 | Status | What it means |
 |---|---|
 | **Unloaded** | The library was on the startup classpath, and no class was ever loaded from it. Your code may still refer to it. |
-| **Unreferenced** | Classes were loaded from it, but nothing in your code refers to it. |
 | **Unreached** | Your code refers to it, but only from methods that were never hit or classes that never loaded. |
+
+Don't remove a library on its status alone. Another library may need an unreached one. **Loaded classes** shows how much of it your service did load, such as "12 / 340".
+
+Two more statuses are worth a look, but don't count as unused:
+
+| Status | What it means |
+|---|---|
+| **Unreferenced** | Classes were loaded from it, but nothing in your code refers to it. |
 | **No live reference** | It is either unreferenced or unreached. Otherlode can't tell which, because it doesn't have [all of your code's references](#telling-unreferenced-from-unreached). |
 
-Don't remove a library on its status alone. An unreferenced one is often needed by another library, or found through a service lookup, such as a JDBC driver. **Loaded classes** shows how much of it your service did load, such as "12 / 340".
+Most libraries with these two are ones your service needs: another library uses them, or a service lookup finds them, as with a JDBC driver. Pick either under **Status** to list them.
 
 The other statuses make no claim that the library is unused:
 
@@ -293,7 +300,7 @@ The other statuses make no claim that the library is unused:
 | **Resources only** | It has no classes, like a native library or a jar of web assets, so a load count means nothing. |
 | **Failed to load** | It has no live reference, and a class that [failed to load](#dependencies-failed-to-load) refers to it. |
 | **Failed to initialise** | It has no live reference, and a class that [failed to initialise](#dependencies-failed-to-initialise) refers to it. |
-| **Counts behind** | It would be unused or stale, but a run that could change that hasn't [settled](scope#runs-that-are-not-settled). On the JVM, **Unreferenced** doesn't wait, since it doesn't depend on hit counts. |
+| **Counts behind** | It would be unused, stale or without a live reference, but a run that could change that hasn't [settled](scope#runs-that-are-not-settled). On the JVM, **Unreferenced** doesn't wait, since it doesn't depend on hit counts. |
 | **Without evidence** | It has no live reference, but one comes from a method whose zero count [proves nothing](#without-evidence), or from a method with no hits that is generated or an [unread shape](#what-every-finding-shares). |
 
 ### What makes a reference live

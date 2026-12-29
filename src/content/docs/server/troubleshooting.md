@@ -190,7 +190,7 @@ A service shows up only in the tenant whose key sent it. The tenant menu in the 
 
 ### The service is listed under another name
 
-A **Name not set** badge, or a name such as `unknown_service:java`, means that nobody named the service. Every unnamed service in a namespace shows as that one row, so yours may be merged with others. Set `OTHERLODE_SERVICE_NAME` or `OTEL_SERVICE_NAME` and restart it. See [Service identity](/docs/agent/configuration#service-identity).
+A **Name not set** badge, or a name such as `unknown_service:java`, means that nobody named the service. Every unnamed service in a namespace shows as that one row, so yours may be merged with others. Set `OTHERLODE_SERVICE_NAME` or `OTEL_SERVICE_NAME` and restart it. An admin can then [delete the old service](data-kept#delete-a-service). See [Service identity](/docs/agent/configuration#service-identity).
 
 A service without a namespace is under "not named" when your other services have one.
 
@@ -198,8 +198,8 @@ A service without a namespace is under "not named" when your other services have
 
 "Not tracked" after the name means that you have more services than [your plan tracks](scope#your-plan-tracks-a-fixed-number-of-services). Otherlode stores what the service sends but shows no findings for it. The API answers `404` with `{"error":"service not tracked"}`.
 
-- **If you see services you don't recognise**, their names probably change at each start, for example because they contain a pod name. Give the service a fixed name.
-- **Otherwise** email [support@otherlode.dev](mailto:support@otherlode.dev) to raise the limit or have a service deleted. A service that stops reporting gives up its place after 30 days, if another one is waiting.
+- **If you see services you don't recognise**, their names probably change at each start, for example because they contain a pod name. Give the service a fixed name, then [delete the others](data-kept#delete-a-service).
+- **Otherwise** delete a service you don't need, or email [support@otherlode.dev](mailto:support@otherlode.dev) to raise the limit. A service that stops reporting gives up its place after 30 days, if another one is waiting.
 
 You may have come here from a line that starts like one of these. The agent and the collector each repeat theirs about once an hour for a service, and no setting of theirs changes it:
 
@@ -217,17 +217,27 @@ The same lines about an environment, with the notice `environment-not-tracked`, 
 
 A finding covers only the runs in [scope](scope), and only code that those runs can prove something about. Check the scope first.
 
-### The page is empty after you change the scope
+### The page is empty or shows an error after you change the scope
 
-The runs you picked may not exist. If the **Environment** picker shows `(unknown)` after a name, such as `staging (unknown)`, the service never reported from it, or it was deleted. `(not tracked)` means that it is past the [limit of 10](scope#a-service-watches-at-most-10-environments). Pick another environment, or **All environments**, and clear any version or seen-within filter.
+The runs you picked may not exist. "Environment not found" or "Version not found" in an error says so. If the **Environment** picker shows `(unknown)` after a name, such as `staging (unknown)`, the service never reported from it, or it was deleted. `(not tracked)` means that it is past the [limit of 10](scope#a-service-watches-at-most-10-environments). Pick another environment, or **All environments**, and clear any version or seen-within filter.
 
 You may also see "No instances in this scope.", "No class failed to load in this scope." or "No class failed to initialise in this scope." The last two are good news as long as the scope has instances.
+
+### Every finding shows a dash
+
+`–` for **Never hit** with the tooltip "0 methods judged" means that Otherlode knows none of the service's code, so it can't say whether any is unused. The overview says "0 methods judged" too. The usual causes:
+
+- **The include setting matches none of your packages.** A Java agent counts only the packages in [`includePackages`](/docs/agent/attach#choose-includepackages), and a Go build only those in [`OTHERLODE_INCLUDE_PACKAGES`](/docs/go/configuration). Compare the setting with the package names in your source, correct it, and restart or rebuild the service.
+- **The run has only just started.** Its first methods arrive within a few flush intervals. If the dash stays, check the include setting.
+- **Every run is [kept out of every finding](#an-instance-is-kept-out-of-every-finding).** The badge on the **Instances** page says why.
+
+Each count has its own reason. "0 endpoints judged" beside a number for **Never hit** means that the agent found no endpoints, which is right for a service that serves none. If yours does, see [which frameworks the agent covers](/docs/agent/endpoints).
 
 ### The overview shows no graph
 
 | Message | Cause and fix |
 |---|---|
-| "No run in scope." | No run matches the scope. [Change it](#the-page-is-empty-after-you-change-the-scope). |
+| "No run in scope." | No run matches the scope. [Change it](#the-page-is-empty-or-shows-an-error-after-you-change-the-scope). |
 | "Nothing judged." | Runs match, but all of them are [kept out of every finding](#an-instance-is-kept-out-of-every-finding). **Instances** in the evidence list then reads "2, all kept out of every finding". |
 | "No endpoints or entry methods to draw" | The runs reported nothing to start a graph from. If a line such as "A grpc-java server started" follows, the service uses a [framework the agent doesn't cover](inventory#framework-markers). If a line such as "chi-5: The build did not weave the module" follows, an [endpoint module is off](inventory#modules-that-are-switched-off). |
 
@@ -406,6 +416,8 @@ Your session ended, and the page doesn't say why. The usual reason is 7 days wit
 | `403` "cross-origin request" | A page on another site sent the change. Make it in the web app. |
 | `404` "service not found" | Check the namespace and the name in the path against the **Services** page. |
 | `404` "service not tracked" | See [The service is not tracked](#the-service-is-not-tracked). |
+| `404` "environment not found" or "version not found" | Check the spelling against the environments on the **Services** page, or the versions on the service's **Instances** page. A version goes once Otherlode has [deleted its runs](data-kept#what-otherlode-deletes-on-a-schedule). |
+| `404` "environment not tracked" | The environment is past the [limit of 10](scope#a-service-watches-at-most-10-environments). |
 | `404` "404 page not found", as plain text | The path has a typo, or you called `ingest.otherlode.dev`. The read API is on `app.otherlode.dev`, under `/api/v1/`. |
 | `422` "the call graph of this scope is too large to resolve" | See [The call graph is too large to resolve](#the-call-graph-is-too-large-to-resolve). |
 | `422` "the scope is too large to read live" | Drop `active_within_days`, and ask for [something a snapshot serves](api#live-reads). |
