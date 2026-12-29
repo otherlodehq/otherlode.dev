@@ -10,6 +10,8 @@ The **Require redacted payloads** setting makes ingest refuse those payloads. Wh
 
 The setting catches mistakes. It doesn't stop someone who means to get round it: the fingerprint travels in a plain HTTP header, so anyone who holds one of your ingest keys can copy it into a request. Otherlode doesn't check the payload for literals either. It trusts the collector to have blanked what its settings name.
 
+It also can't keep a payload inside your network. By the time ingest refuses one, the payload has already been sent to Otherlode, literals included, over TLS. Otherlode doesn't store it. To stop such a payload from leaving at all, block `ingest.otherlode.dev` in your network for everything but the collector.
+
 ## Before you start
 
 Every collector that sends to your tenant needs redaction on with the same secret, including the collector your test runs go through. Once the setting is on, ingest refuses everything from a collector with redaction off or with another secret, and everything an agent sends straight to it.
