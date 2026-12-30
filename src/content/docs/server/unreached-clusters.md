@@ -46,7 +46,9 @@ Turning the setting on doesn't change the clusters straight away. The runs from 
 
 ### Test callers
 
-If you send Otherlode your [test runs](/docs/agent/test-runs), a cluster names the tests that call it, such as `PayTest.refunds (line 31)` or, for Go, `TestPlace (line 12)`. Test runs never make code count as used, and they don't change which methods are in a cluster. They come from all of the service's test runs, whatever the scope. If **Test runs** in the evidence list reads "none", no tests are shown.
+If you send Otherlode your [test runs](/docs/agent/test-runs), a cluster names the tests that call it, such as `PayTest.refunds (line 31)` or, for Go, `TestPlace (line 12)`. Test runs never make code count as used, and they don't change which methods are in a cluster. The tests come from all of the service's test runs, whatever the scope. If **Test runs** in the evidence list reads "none", no tests are shown.
+
+Open one of the cluster's methods in the graph, and **Called by tests** names the tests that call that method. When the cluster has more than the 200 test calls that Otherlode lists, a line says how many are left out.
 
 A test class is one that no production run has ever loaded or reported, or named in its [class listing](/docs/agent/classes#the-class-listing), in any environment, tracked or not. A caller in any other class isn't shown as a test.
 
