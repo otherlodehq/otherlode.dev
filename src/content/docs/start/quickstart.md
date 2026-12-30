@@ -13,6 +13,7 @@ You need:
 - A tenant on Otherlode, and the admin role in it. During early access, [request access](/early-access) to get one.
 - A service that you can start from a shell, on a machine that can reach `https://ingest.otherlode.dev`. A Java, Kotlin or Scala service has to run on JDK 17 or later, and a Go service has to build with Go 1.26 or later.
 - The name of the package your own code lives in, such as `com.acme.shop`, or your Go module's path, such as `example.com/shop`.
+- `curl`, if your service is in Java, Kotlin or Scala.
 
 ## Create an ingest key
 
@@ -31,11 +32,11 @@ Run this command, paste the ingest key and press Enter. Nothing shows as you pas
 read -rs OTHERLODE_AUTH_TOKEN && export OTHERLODE_AUTH_TOKEN
 ```
 
-Start your service from this same shell. For a Go service, go to [Build the agent into a Go service](#build-the-agent-into-a-go-service).
+Stay in this shell for the next steps. For a Java, Kotlin or Scala service, carry on below. For a Go service, go to [Build the agent into a Go service](#build-the-agent-into-a-go-service).
 
-## Attach the agent to your service
+## Attach the agent to a Java, Kotlin or Scala service
 
-These steps are for a Java, Kotlin or Scala service. Download the agent jar from Maven Central:
+Download the agent jar from Maven Central:
 
 ```bash
 curl -fLO https://repo1.maven.org/maven2/dev/otherlode/otherlode-agent/{{agentVersion}}/otherlode-agent-{{agentVersion}}.jar
