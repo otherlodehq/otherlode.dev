@@ -25,4 +25,14 @@ const docs = defineCollection({
   }),
 });
 
-export const collections = { docs };
+/** The blog posts. A file's name is its URL, so never rename a published one. */
+const blog = defineCollection({
+  loader: glob({ base: './src/content/blog', pattern: '*.md' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    published: z.coerce.date(),
+  }),
+});
+
+export const collections = { docs, blog };

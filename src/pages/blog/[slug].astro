@@ -1,0 +1,28 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { formatDate, loadPosts } from '../../lib/blog';
+
+export const getStaticPaths = (async () =>
+  (await loadPosts()).map((post) => ({ params: { slug: post.id }, props: { post } }))) satisfies GetStaticPaths;
+
+const { post } = Astro.props;
+const { title, description, published } = post.data;
+const { Content } = await render(post);
+---
+
+<Base title={title} description={description} published={published}>
+  <article class="prose mx-auto px-4 py-14 sm:px-6 sm:py-20" itemscope itemtype="https://schema.org/BlogPosting">
+    <h1 itemprop="headline">{title}</h1>
+    <p class="text-[0.9375rem] text-muted-foreground">
+      <span itemprop="author" itemscope itemtype="https://schema.org/Organization">
+        <a href="/blog" itemprop="url"><span itemprop="name">Otherlode</span> blog</a>
+      </span>{' '}
+      · <time itemprop="datePublished" datetime={published.toISOString().slice(0, 10)}>{formatDate(published)}</time>
+    </p>
+    <div itemprop="articleBody">
+      <Content />
+    </div>
+  </article>
+</Base>

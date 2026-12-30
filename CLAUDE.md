@@ -96,3 +96,4 @@ here.
 - Go module paths live on `go.otherlode.dev`, served by a Worker of their own with no assets; each path's `go-import` tag names the module's git repository, its GitLab repository while GitHub does not serve it.
 - A docs page whose title another section's latest release also uses shows its section after the title, as `Endpoints (Go agent)`, in its `<title>` and search result; the h1 and sidebar keep the bare title; a previous or next link into another section names that section.
 - The home page and the `start/` docs pin one agent release, set by `agentVersion` in `src/lib/site.ts`; a `start/` page writes `{{agentVersion}}` in its Markdown body; the build fails on a token left in a page.
+- Blog posts live in `src/content/blog/`, written here, one Markdown file per post at `/blog/<file name>`; every result a post reports comes from a run on a released agent.
