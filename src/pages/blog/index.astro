@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import { formatDate, loadPosts, postHref } from '../../lib/blog';
+
+const posts = await loadPosts();
+---
+
+<Base title="Blog" description="What we found when we ran Otherlode on open source code, and how to fix the same problems in yours.">
+  <div class="prose mx-auto px-4 py-14 sm:px-6 sm:py-20">
+    <h1>Blog</h1>
+    {
+      posts.map((post) => (
+        <article>
+          <h2>
+            <a href={postHref(post)}>{post.data.title}</a>
+          </h2>
+          <p class="text-[0.9375rem] text-muted-foreground">
+            <time datetime={post.data.published.toISOString().slice(0, 10)}>{formatDate(post.data.published)}</time>
+          </p>
+          <p>{post.data.description}</p>
+        </article>
+      ))
+    }
+  </div>
+</Base>

@@ -42,6 +42,7 @@ The one thing that leaves Cloudflare is an early access request, which the Worke
 |---|---|
 | `src/pages/` | The pages. `privacy.md` is the privacy policy. |
 | `src/content/docs/` | The docs. See [Docs](#docs). |
+| `src/content/blog/` | The blog posts. See [Blog](#blog). |
 | `src/lib/site.ts` | The contact address, and the agent release that the home page and the start docs show. |
 | `src/layouts/` | `Base.astro` is the shell of every page, `Prose.astro` is for long text pages, and `Docs.astro` is for the docs. |
 | `src/styles/global.css` | Tailwind and the colour tokens, which follow the product UI's. |
@@ -110,6 +111,20 @@ The highest version of a section is the latest.
 The script does nothing for a release whose folder is already on `master`. To copy a release again, delete its folder in a pull request first.
 
 Each job needs the secret `OTHERLODE_DEV_DOCS_TOKEN`: a fine-grained token, or a GitHub App token, with contents and pull request write access to `otherlodehq/otherlode.dev` and nothing else. Without it the job logs a notice and does nothing.
+
+## Blog
+
+The blog is at `/blog`, newest post first. A post is a Markdown file in `src/content/blog/`, and its file name is its URL, so never rename a published one. It has this front matter:
+
+```md
+---
+title: How to find unused code in a Spring Boot app
+description: One or two sentences for search results and the list of posts.
+published: 2026-12-30
+---
+```
+
+`title` becomes the page's `h1`, so start the Markdown at `##`.
 
 ## Deploy
 

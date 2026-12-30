@@ -11,6 +11,8 @@ interface Props {
   description?: string;
   /** Set false for pages search engines should skip, such as the 404 page. */
   index?: boolean;
+  /** The publication date of a blog post, which marks the page as an article. */
+  published?: Date;
   /** Extra classes for the main element, such as a flex layout. */
   mainClass?: string;
 }
@@ -19,7 +21,7 @@ const siteName = 'Otherlode';
 const defaultDescription =
   "Otherlode finds the code your Java, Kotlin, Scala and Go services never run in production: endpoints nobody calls, methods nobody hits and branches that only go one way.";
 
-const { title, description = defaultDescription, index = true, mainClass = '' } = Astro.props;
+const { title, description = defaultDescription, index = true, published, mainClass = '' } = Astro.props;
 const fullTitle = title ? `${title} | ${siteName}` : `${siteName}: find the code that never runs in production`;
 // With build.format 'file', the build sees paths such as /index.html and
 // /privacy.html. Cloudflare Pages serves them at / and /privacy.
@@ -45,7 +47,8 @@ const ogImage = new URL('/og-image.png', Astro.site);
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="sitemap" href="/sitemap-index.xml" />
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={published ? 'article' : 'website'} />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
     <meta property="og:site_name" content={siteName} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
