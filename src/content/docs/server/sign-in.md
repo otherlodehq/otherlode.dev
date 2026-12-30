@@ -6,8 +6,8 @@ order: 20
 
 Sign in at `https://app.otherlode.dev` with one of these:
 
-- Google, Microsoft or GitHub.
-- Your company's single sign-on (SSO), if your tenant has [set it up](sso). If your tenant enforces SSO, this is the only way in.
+- Google, GitHub or a personal Microsoft account, such as an Outlook.com one. Use the buttons. Microsoft work and school accounts don't work yet.
+- Your company's single sign-on (SSO), if your tenant has [set it up](sso). If your tenant enforces SSO, this is the only way in. The **Email** box on the sign-in page is only for SSO.
 
 There are no passwords, magic links or passkeys. The sign-in page is run by WorkOS AuthKit, and it asks you to sign in every time, even straight after you signed out.
 

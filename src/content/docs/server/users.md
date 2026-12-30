@@ -20,7 +20,7 @@ A user belongs to one tenant. Someone who works in two tenants has a user in eac
 ## Add a user
 
 1. Click **Add user**.
-2. Enter the person's **Email**. Use the address that their Google, Microsoft or GitHub account, or your single sign-on, reports.
+2. Enter the person's **Email**. Use the address that their Google, Microsoft or GitHub account, or your single sign-on, reports. A Microsoft work or school account can't [sign in](sign-in) yet, so ask for another one.
 3. Pick a **Role**.
 4. Click **Add user**.
 
