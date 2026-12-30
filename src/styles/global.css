@@ -872,6 +872,7 @@
 
   .prose {
     max-width: 68ch;
+    overflow-wrap: break-word;
   }
 
   .prose h1 {
