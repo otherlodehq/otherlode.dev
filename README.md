@@ -118,7 +118,7 @@ The blog is at `/blog`, newest post first. A post is a Markdown file in `src/con
 
 ```md
 ---
-title: Spring Boot cache metrics missing? PetClinic's were too
+title: How to find unused code in a Spring Boot app
 description: One or two sentences for search results and the list of posts.
 published: 2026-12-30
 ---
