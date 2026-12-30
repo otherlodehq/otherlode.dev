@@ -77,7 +77,7 @@ What a stripped run did see still protects code. While the run is in scope, noth
 
 ### Runs that are not settled
 
-Otherlode doesn't call code unused while a hit might still be on its way. A run is not settled when one of these is true:
+Otherlode doesn't call code unused while a run says that hits are still on their way. A run is not settled when one of these is true:
 
 - It hasn't sent any counts. Every run is in this state until its first flush.
 - It says some of its counts are pending, because a collector or proxy refused them or didn't answer.
@@ -86,6 +86,8 @@ Otherlode doesn't call code unused while a hit might still be on its way. A run 
 While a run in scope isn't settled, Otherlode makes no zero-count claim about anything that run knows, whatever other runs say. Such code is shown as **counts behind**. Code with hits still counts as hit, and code that the run doesn't know is judged as usual. [Never loaded](findings#never-loaded) has its own version of the rule.
 
 This normally clears by itself within a flush or two of a start. A run that dies with counts pending, or before it sends any, holds its claims back until it [expires](data-kept#what-otherlode-deletes-on-a-schedule). A run killed while starting stops holding them once it is no longer live, as long as it sent some counts and none are pending.
+
+Otherlode can't always know that hits are missing. A process that is killed or crashes loses the hits since the last flush that got through. If a process ends while Otherlode or your collector is down, for example because you deploy during the outage, it loses every hit since the outage began. If nothing it sent said that counts were pending, the run counts as settled. Code or an endpoint that ran only in that time can then read **Never hit** or **Never called**, so check a finding against your outages before you delete the code.
 
 The **Instances** page shows **Starting** for an instance whose current run is still starting, and **An earlier run is not settled** when the cause is an older run.
 

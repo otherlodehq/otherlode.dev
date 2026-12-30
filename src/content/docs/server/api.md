@@ -437,6 +437,7 @@ A 0 in `unreferenced` or `unreached` means none only when `split_available` and 
 | `unplaced_verification` | Instances with a run that reported a rejected class it couldn't name. |
 | `with_skipped_class` | Instances with a run in scope that skipped a class. |
 | `history_lost` | Instances with a run in scope that [lost its history](#get-servicesserviceinstances). |
+| `call_edges_not_recorded` | Instances with a Go run in scope that didn't [mark its call edges as recorded](unreached-clusters#go-methods-with-callers-not-recorded). |
 
 A run counted in `verifier_unwatched` or `unplaced_verification` can't prove that anything never ran.
 
@@ -759,7 +760,7 @@ While `listing_complete` is `false`, some of the `instances_awaiting_listing` in
 | `loaded_classes_total` | The most classes any run in scope loaded from it. |
 | `class_count` | How many classes the jar holds, or `null` when no run said. |
 | `discovery_sources` | How the agent found it: `startup_classpath`, `load`, or `build-info` for a Go module. |
-| `sites` | Up to 50 places in your code that reference it, for `unreached`, `no-live-reference`, `without-evidence`, `failed-to-load` and `failed-to-initialize`. Empty for every other status. |
+| `sites` | Up to 50 places in your code that reference it, for `unreached`, `no-live-reference`, `without-evidence`, `failed-to-load` and `failed-to-initialize`. For `unloaded` and `stale` too, where an empty list doesn't mean that nothing references it. Empty for every other status. |
 | `sites_total` | How many there are. |
 | `sbom` | What your build's SBOM says, described below. |
 
@@ -930,10 +931,16 @@ curl -H "Authorization: Bearer $OTHERLODE_READ_KEY" --get \
 ```
 
 ```json
-{"services":[{"namespace":null,"name":"orders","last_hit_at":"2026-09-24T21:00:00Z"}]}
+{
+  "services": [{"namespace": null, "name": "orders", "last_hit_at": "2026-09-24T21:00:00Z"}],
+  "environments": [{"name": "staging", "last_hit_at": "2026-09-23T08:15:00Z"}],
+  "not_tracked_services": [{"namespace": null, "name": "reindex"}]
+}
 ```
 
-The route compares names only, so the code can differ between the services. It reads the current data, over every production environment Otherlode watches, and takes no scope or paging parameters. A service that is [not tracked](scope#your-plan-tracks-a-fixed-number-of-services) is left out.
+The route compares names only, so the code can differ between the services. It reads the current data, over every production environment Otherlode watches, and takes no scope or paging parameters. `environments` lists the environments of the service you asked about that have run it, by name.
+
+A service that is [not tracked](scope#your-plan-tracks-a-fixed-number-of-services) is never in `services`, even if it ran the method. `not_tracked_services` names your tenant's other services in that state, so check them yourself.
 
 ### `GET /services/{service}/graph-roots`
 

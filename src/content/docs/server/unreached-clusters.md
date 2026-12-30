@@ -42,6 +42,8 @@ By default, a Go run doesn't promise that it recorded every call. A never-hit Go
 
 Set [`OTHERLODE_CALL_EDGES_RECORDED=true`](/docs/go/call-graph#marking-call-edges-as-recorded) on every instance of the service to get proper Go clusters. One Go run in scope without it affects every Go method, and so does one [stripped](scope#stripped-runs) run of any kind. JVM methods aren't affected.
 
+Turning the setting on doesn't change the clusters straight away. The runs from before you set it are still in scope, and they hold the clusters back until they [expire](data-kept#what-otherlode-deletes-on-a-schedule), 30 days after they were last seen by default. **Go call edges** in the evidence list, in the top bar, counts the instances with such a run. To see the new clusters sooner, give the new build its own version and add `?version=` with it to the address, as in [Set the scope](scope#in-the-web-app).
+
 ### Test callers
 
 If you send Otherlode your [test runs](/docs/agent/test-runs), a cluster names the tests that call it, such as `PayTest.refunds (line 31)` or, for Go, `TestPlace (line 12)`. Test runs never make code count as used, and they don't change which methods are in a cluster. They come from all of the service's test runs, whatever the scope. If **Test runs** in the evidence list reads "none", no tests are shown.

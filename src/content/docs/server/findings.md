@@ -94,7 +94,7 @@ The proof comes from the environment's live runs: those that haven't ended clean
 | A method, with its parameters | Its class is removed, or every live run has loaded the class and none of them has the method. |
 | A condition path | Its method is removed, or the live runs have the method but no path with this [branch key](/docs/agent/methods-and-branches#describing-an-outcome). A path with no key, or one inlined from another method, goes only with its method. |
 | An endpoint | Its handlers are removed, and no live run reports it. |
-| A dependency | Every live run has sent its whole dependency listing, and none lists it. |
+| A dependency, or a Go module | Every live run has sent its whole dependency listing, and none lists it. A Go module that you add to your include packages stops being a dependency, so it goes too. |
 
 With no environment picked, every environment that had the code has to have removed it.
 
@@ -154,7 +154,9 @@ A condition's row names the code that only its untaken path leads to, for exampl
 
 ### Code that another service runs
 
-A finding is about one service. When two services share a library of yours, a method that only one of them uses is never hit in the other. Open the method in the graph to check: **Hit in** names your tenant's other services that ran a method with the same class, name and parameters, and when each last did. It compares the names, so the two services can have different versions of the code. If there is no such service the line is missing, and if Otherlode can't look them up the line says so. The page of a class with a finding, such as one that never loaded, has the same line for a hit of any method of the class, and an open row on [Unreached clusters](unreached-clusters#read-a-cluster) has it for the cluster's root. The line counts every [watched](scope#a-service-watches-at-most-10-environments) production environment, whatever scope you picked.
+A finding is about one service. When two services share a library of yours, a method that only one of them uses is never hit in the other. Open the method in the graph to check: **Hit in** names your tenant's other services that ran a method with the same class, name and parameters, and when each last did. It compares the names, so the two services can have different versions of the code. If there is no such service the line is missing, and if Otherlode can't look them up the line says so. **Not checked** names your services that aren't [tracked](scope#your-plan-tracks-a-fixed-number-of-services), because they are past your plan's limit. One of them may run the method too, so look there yourself. The page of a class with a finding, such as one that never loaded, has the same lines for a hit of any method of the class, and an open row on [Unreached clusters](unreached-clusters#read-a-cluster) has them for the cluster's root. They count every [watched](scope#a-service-watches-at-most-10-environments) production environment of those services, whatever scope you picked.
+
+With an environment picked, **Hit in** also names this service's other environments that ran the method, such as "staging environment, 7 minutes ago".
 
 ## Never called
 
@@ -280,10 +282,10 @@ A dependency is one library, whatever its versions, merged across your instances
 
 | Status | What it means |
 |---|---|
-| **Unloaded** | The library was on the startup classpath, and no class was ever loaded from it. Your code may still refer to it. |
+| **Unloaded** | The library was on the startup classpath, and no class was ever loaded from it. Your code may still refer to it. **Sites** counts the places Otherlode knows of, and the open row lists them. |
 | **Unreached** | Your code refers to it, but only from methods that were never hit or classes that never loaded. |
 
-Don't remove a library on its status alone. Another library may need an unreached one. **Loaded classes** shows how much of it your service did load, such as "12 / 340".
+Don't remove a library on its status alone. Your code won't compile without a library that it refers to, so take out the code that does first. An empty **Sites** doesn't prove that there is none. Another library may need an unreached one. **Loaded classes** shows how much of it your service did load, such as "12 / 340".
 
 Two more statuses are worth a look, but don't count as unused:
 
