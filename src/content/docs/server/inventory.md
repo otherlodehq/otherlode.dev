@@ -184,7 +184,7 @@ The Dependencies page lists each library that a run in scope found, grouped by s
 | **Discovery** | How the agent found it: `startup classpath`, `class load` or both, or `build info` for a Go module. |
 | **Known since** | When Otherlode first learned of the dependency. |
 | **Last loaded** | When a run last loaded a class from it, or "never". This can be long before the dependency was last [used](dates#what-each-date-means). |
-| **Sites** | The number of places in your code that reference the dependency. A dash for a status that doesn't rest on references. |
+| **Sites** | The number of places in your code that reference the dependency. A dash for a status that doesn't rest on references, and for an unloaded or stale dependency when Otherlode knows of none. |
 
 A Go module shows a dash for the loaded columns, since Go doesn't load classes.
 
